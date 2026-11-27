@@ -41,6 +41,18 @@ retail:
       schema: INFORMATION_SCHEMA
       threads: 1
 
+    snowflake_reader: # SVC_MCP as READER, key pair: checks what the MCP identity can reach (02A section 8)
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: SVC_MCP
+      private_key_path: "{{ env_var('SNOWFLAKE_MCP_PRIVATE_KEY_PATH') }}"
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE') }}"
+      role: READER
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'RETAIL_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'RETAIL') }}"
+      schema: semantic
+      threads: 1
+
     databricks:      # transformers principal (02A section 6)
       type: databricks
       host: "{{ env_var('DATABRICKS_HOST') }}"
