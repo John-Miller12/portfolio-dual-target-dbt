@@ -19,6 +19,7 @@ models:
       +schema: marts
       +materialized: table
       +persist_docs: {relation: true, columns: true}
+      +copy_grants: true   # keeps the reader's SELECT across rebuilds (02A section 6, revision 12)
     semantic:      # design 03, D2. Built on Snowflake and Databricks only (R8).
       +schema: semantic
       +enabled: "{{ target.type in ['snowflake', 'databricks'] }}"

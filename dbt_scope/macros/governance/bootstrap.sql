@@ -85,8 +85,10 @@
     {%- do s.append("grant create semantic view on schema " ~ db ~ ".semantic to role TRANSFORMER") -%}
     {%- do s.append("grant usage on schema " ~ db ~ ".governance to role TRANSFORMER") -%}
 
-    {#- READER: the semantic schema only. SELECT comes per view from grant_reader() (02A section 6). -#}
+    {#- READER: schema USAGE only. SELECT on each semantic view and the tables it uses
+        comes from grant_reader() (02A section 6, revision 12). -#}
     {%- do s.append("grant usage on schema " ~ db ~ ".semantic to role READER") -%}
+    {%- do s.append("grant usage on schema " ~ db ~ ".marts to role READER") -%}
 
     {#- The salted function (02A section 4). IF NOT EXISTS: no silent salt rotation. -#}
     {%- set salt_marker = '__SALT__' -%}
