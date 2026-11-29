@@ -1,6 +1,6 @@
 # Design 02A: Governance, RBAC and customer ID masking
 
-Status: **revision 11**. G1–G10 are decided. Revision 4 added G9, where the name `governance` may live in the dbt project. Revision 5 added G10: `city` is dropped in staging. Revision 6 records the Snowflake account (2026-11-21), adds the cross-region inference setting to provisioning, and sets how people and dbt sign in (section 5). Revision 7 (2026-11-23) moves your own sign-in to the browser with MFA, so no secret is stored for your user. Because Snowflake blocks `ACCOUNTADMIN` from that sign-in, provisioning becomes a SQL script run in Snowsight instead of a dbt macro. Revision 8 (2026-11-23) records Snowflake provisioning as done, keeps the salt out of dbt's local files (section 4), lets `TRANSFORMER` create the seed tables in `raw` (section 6), and creates the function with `IF NOT EXISTS`. Revision 9 (2026-11-25) records Snowflake bootstrap as done and V5 as mostly resolved. Revision 10 has your local dlt loads sign in the same way, as `LOADER`. Revision 11 resolves V5: `SVC_MCP` was created by a bootstrap rerun (2026-11-29). V1, V3 and V4 are resolved, V5 is deferred, and V2 has a cost-based fallback.
+Status: **revision 12**. G1–G10 are decided. Revision 4 added G9, where the name `governance` may live in the dbt project. Revision 5 added G10: `city` is dropped in staging. Revision 6 records the Snowflake account (2026-11-21), adds the cross-region inference setting to provisioning, and sets how people and dbt sign in (section 5). Revision 7 (2026-11-23) moves your own sign-in to the browser with MFA, so no secret is stored for your user. Because Snowflake blocks `ACCOUNTADMIN` from that sign-in, provisioning becomes a SQL script run in Snowsight instead of a dbt macro. Revision 8 (2026-11-23) records Snowflake provisioning as done, keeps the salt out of dbt's local files (section 4), lets `TRANSFORMER` create the seed tables in `raw` (section 6), and creates the function with `IF NOT EXISTS`. Revision 9 (2026-11-25) records Snowflake bootstrap as done and V5 as mostly resolved. Revision 10 has your local dlt loads sign in the same way, as `LOADER`. Revision 11 resolves V5: `SVC_MCP` was created by a bootstrap rerun (2026-11-29). Revision 12 (2026-11-29) widens control ② to the tables a semantic view uses, because Cortex Analyst needs them, and adds control ③: the MCP server exposes only the AI query tool. V1, V3 and V4 are resolved, V5 is deferred, and V2 has a cost-based fallback.
 
 This is a child of design 02. It covers who can see what on each platform, how customer IDs are hidden, and the one-time admin setup.
 
@@ -35,16 +35,20 @@ flowchart LR
   end
   R -->|"① static pseudonymization"| S --> M --> V
 
-  RD(["READER role"]) -->|"② grants: SELECT on<br/>semantic objects only"| V
-  RD -.->|"no grant"| M
+  RD(["READER role"]) -->|"② SELECT on<br/>semantic objects"| V
+  RD -->|"② SELECT on the tables<br/>a semantic view uses"| M
   RD -.->|"no grant"| S
   RD -.->|"no grant"| R
+  MCP(["MCP server · SVC_MCP"]) -->|"③ AI query tool only,<br/>no SQL tool"| V
 ```
 
 | # | Control | What it guarantees | Where it lives in dbt |
 |---|---|---|---|
 | ① | **Static pseudonymization in staging.** `customer_key` is a salted SHA-256 hash of the ID. The raw `customer_id` is not selected. | Raw IDs **don't exist** in staging, marts or the semantic layer. The marts are built from staging, so the masking persists into them by construction. | The `pseudonymize()` macro, called in `stg_customers` and `stg_orders` |
-| ② | **RBAC grants.** The reader gets `SELECT` on semantic views and metric views only. | The reader can't reach `raw`, `staging` or `marts`. Both platforms let a reader query a semantic or metric view without access to the tables underneath. | `grant_reader()` post-hook on semantic models, and `bootstrap` |
+| ② | **RBAC grants.** The reader gets `SELECT` on semantic views and metric views, and on **the tables each one uses** (revision 12). | The reader can't reach `raw`, `staging`, or any mart a semantic view doesn't use. What it can reach is already pseudonymous (①). | `grant_reader()` post-hook on semantic models (view and its tables), `copy_grants` on the marts, and `bootstrap` (`USAGE` on `marts`) |
+| ③ | **The MCP server exposes only the AI query tool** (Cortex Analyst on Snowflake, Genie on Databricks), with no general SQL tool. | Claude, through MCP, can ask questions of the semantic layer but can't query tables directly, even though `READER` could. | The MCP server definition (phase 5) |
+
+**Why ② covers the tables (revision 12).** Plain SQL on a semantic view runs with the owner's rights, so `SELECT` on the view is enough. **Cortex Analyst also requires `SELECT` on the view's underlying tables** ([Snowflake best practices](https://docs.snowflake.com/en/user-guide/views-semantic/best-practices-dev)). *Found 2026-11-29:* the NL check, run as `SVC_MCP`, was refused with "tables in the semantic model do not exist or are not authorized." The grants follow the semantic view's own table list, so a mart no view uses stays closed. Someone holding `SVC_MCP`'s key could query those tables with SQL; ③ keeps Claude from doing so, and ① keeps what's there pseudonymous.
 
 **Raw IDs therefore exist only in `raw`, which only LOADER and TRANSFORMER can read.** That's the full exposure.
 
@@ -166,7 +170,7 @@ Whether service principals exist on Free Edition is V2. If they don't, bootstrap
 |---|---|---|
 | `LOADER` | dlt | `USAGE` on the warehouse and database. `USAGE` and `CREATE TABLE` on `raw`. Owns the raw tables. |
 | `TRANSFORMER` | dbt (CI, target `snowflake`) | `SELECT` on `raw`, plus future grants. `CREATE TABLE` on `raw` for the dbt seeds (`products`, `categories`), which it then owns (revision 8). `USAGE` and `CREATE TABLE` / `VIEW` / `SEMANTIC VIEW` on `staging`, `marts` and `semantic`. `USAGE` on `governance.pseudonymize()`. |
-| `READER` | MCP server | `USAGE` on the warehouse, the database and `semantic`. **`SELECT` on semantic views only**, granted per view by the `grant_reader()` post-hook. |
+| `READER` | MCP server | `USAGE` on the warehouse, the database, `semantic` and `marts`. **`SELECT` on semantic views and on the tables each one uses**, granted per view by the `grant_reader()` post-hook (revision 12). |
 
 | User | Auth | Default role | Also granted |
 |---|---|---|---|
@@ -224,7 +228,7 @@ sequenceDiagram
 | No raw IDs after staging | A dbt singular test fails if any `customer_key` in staging or marts matches `CSTMR%`, or isn't 64 hex characters | Phase 2, on DuckDB |
 | Joins survive hashing | `relationships` from `fct_order_lines.customer_key` to `dim_customers` | Phase 2 |
 | No hash collisions | `COUNT(DISTINCT customer_key)` in marts = `COUNT(DISTINCT customer_id)` in raw = 1,000 | Phase 2 |
-| **Reader can't reach tables** | A Python check connects as `READER` / `semantic_readers`. `SELECT` on `raw`, `staging` and `marts` must fail, and a semantic query must succeed. This replaces the dropped raw masks as the guard against a mistaken grant. | Phase 4, CI |
+| **Reader reaches only what it should** | A Python check connects as `READER` / `semantic_readers`. `SELECT` on `raw`, `staging`, and marts no semantic view uses (such as `time_spine_daily`) must fail, and a semantic query must succeed (revision 12). This replaces the dropped raw masks as the guard against a mistaken grant. | Phase 4, CI |
 | PLATFORM_ADMIN is scoped | `SHOW GRANTS TO ROLE PLATFORM_ADMIN` contains no `MANAGE GRANTS` and no `ACCOUNTADMIN` | Phase 3, once |
 
 ## 9. Decisions
