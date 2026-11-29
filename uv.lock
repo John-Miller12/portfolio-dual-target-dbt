@@ -1421,24 +1421,30 @@ name = "portfolio-dual-target-dbt"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "dbt-core" },
     { name = "dbt-databricks" },
     { name = "dbt-duckdb" },
     { name = "dbt-snowflake" },
     { name = "dlt", extra = ["databricks", "duckdb", "filesystem", "snowflake"] },
     { name = "pandas" },
+    { name = "pyjwt" },
     { name = "pyyaml" },
+    { name = "requests" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
     { name = "dbt-core", specifier = ">=1.12,<1.13" },
     { name = "dbt-databricks", specifier = ">=1.12" },
     { name = "dbt-duckdb", specifier = ">=1.11.1" },
     { name = "dbt-snowflake", specifier = ">=1.12.5" },
     { name = "dlt", extras = ["duckdb", "snowflake", "databricks", "filesystem"], specifier = ">=1.30" },
     { name = "pandas", specifier = ">=2.2" },
+    { name = "pyjwt", specifier = ">=2.10" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.32" },
 ]
 
 [[package]]

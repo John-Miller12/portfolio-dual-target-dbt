@@ -1,0 +1,26 @@
+# English questions for the platforms' AI query layers (design 03, "NL check").
+# A stub, to be revisited in phase 4: these move into the golden questions
+# (dbt saved queries, H9), and `expected` gives way to the golden answers seed.
+#
+# expected: the same question as a direct semantic query. Field names are
+# <logical table>.<field>, as in the Snowflake semantic view; Databricks
+# drops the prefix.
+
+questions:
+  - id: net_revenue_by_region
+    question: What was net revenue by customer region?
+    expected:
+      metrics: [order_line.net_revenue]
+      dimensions: [customer.region]
+
+  # Tests the routing in ai_instructions: "return rate" means unit_return_rate (H11, H12).
+  - id: return_rate_by_category
+    question: What is the return rate by product category?
+    expected:
+      metrics: [order_line.unit_return_rate]
+      dimensions: [product.category_name]
+
+  - id: total_gross_margin
+    question: What is the total gross margin?
+    expected:
+      metrics: [order_line.gross_margin]
