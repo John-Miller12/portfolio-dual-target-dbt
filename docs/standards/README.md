@@ -4,7 +4,7 @@ Rules that every change to this repo follows. They differ from the design docs i
 
 | File | Covers | Rule IDs |
 |---|---|---|
-| [metadata.md](metadata.md) | Descriptions, comments in the warehouse, semantic-layer metadata, personal-data tags | M1–M8 |
+| [metadata.md](metadata.md) | Descriptions, comments in the warehouse, semantic-layer metadata | M1–M7 |
 | [testing.md](testing.md) | Required tests per layer, governance tests, AI answer and parity checks | T1–T11 |
 | naming-and-style.md *(next)* | Names, folders, SQL style | N, Q |
 | security.md *(next)* | Credentials, the salt, roles, the AI access path | X |
@@ -16,8 +16,8 @@ flowchart LR
   csv[(CSV)] --> load["dlt load<br/>T7"]
   load --> raw[("raw<br/>sources: M1")]
   seeds["dbt seeds<br/>M1 M2 M4 · T1 T2"] --> raw
-  raw --> stg["staging<br/>M1–M4 M8 · T1–T3 T5"]
-  stg --> marts["marts<br/>M1–M4 M8 · T1–T6"]
+  raw --> stg["staging<br/>M1–M4 · T1–T3 T5"]
+  stg --> marts["marts<br/>M1–M4 · T1–T6"]
   marts --> sem["semantic<br/>M5 M6 · T8"]
   sem --> ai["AI query layer · MCP<br/>T9 T10"]
   marts -.-> par{{"parity across<br/>platforms · T11"}}
