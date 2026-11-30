@@ -6,8 +6,8 @@ Rules that every change to this repo follows. They differ from the design docs i
 |---|---|---|
 | [metadata.md](metadata.md) | Descriptions, comments in the warehouse, semantic-layer metadata | M1–M7 |
 | [testing.md](testing.md) | Required tests per layer, governance tests, AI answer and parity checks | T1–T11 |
-| naming-and-style.md *(next)* | Names, folders, SQL style | N, Q |
-| security.md *(next)* | Credentials, the salt, roles, the AI access path | X |
+| [naming-and-style.md](naming-and-style.md) | Names, folders, SQL style, dbt-project-evaluator policy | N1–N7, Q1–Q8 |
+| [security.md](security.md) | Credentials, the salt, roles, the AI access path | X1–X10 |
 
 ## Where the standards apply
 
@@ -32,7 +32,7 @@ Each rule names one of these, and the stage it moves to when that's planned.
 |---|---|
 | **Build** | `dbt build` (or the load) fails when the rule is broken. Already in place. |
 | **Review** | Checked by reading the change. Not automated yet. |
-| **CI (phase 4)** | Planned: checked automatically on every pull request, in phase 4 (design 04). |
+| **CI (phase 4)** | Planned: checked automatically on every pull request, in phase 4 (design 04), by dbt-project-evaluator or a small manifest script. |
 
 A rule enforced by **Review** today should name how it becomes automatic, or say why it stays manual.
 
