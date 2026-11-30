@@ -1,8 +1,16 @@
 {#
-    Post-hook for semantic models: grant SELECT on this object to the reader
-    role only (02A section 6, control 2).
+    Post-hook for semantic models: grant the reader role SELECT on this
+    object and on the tables it uses (02A section 6, control 2, revision 12).
 
-    DuckDB has no roles, so it is a no-op. Snowflake / Databricks: phase 3.
+    The tables are this model's refs, which render_semantic() checks match the
+    semantic definition, so a mart no semantic view uses is never granted.
+    Returns the grants as SQL (one per line, ';'-separated) instead of running
+    them, so rendering at compile time grants nothing.
+
+    DuckDB has no roles, so it is a no-op. Snowflake: plain SQL on a semantic
+    view needs only SELECT on the view; Cortex Analyst also needs SELECT on its
+    tables. USAGE on the marts schema comes from bootstrap(). The marts use
+    copy_grants, so a rebuild keeps these grants. Databricks: design 03, turn 4.
     The default raises so a semantic model can't be built on a warehouse
     without its grant being defined.
 #}
@@ -17,3 +25,12 @@
 {% endmacro %}
 
 {% macro duckdb__grant_reader() %}{% endmacro %}
+
+{% macro snowflake__grant_reader() %}
+    {%- for node_id in model.depends_on.nodes if node_id.startswith('model.') -%}
+        {%- set node = graph.nodes[node_id] -%}
+        {%- set table = api.Relation.create(database=node.database, schema=node.schema, identifier=node.alias) %}
+    grant select on table {{ table }} to role READER;
+    {%- endfor %}
+    grant select on semantic view {{ this }} to role READER
+{%- endmacro %}
