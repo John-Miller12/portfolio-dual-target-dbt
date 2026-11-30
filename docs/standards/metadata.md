@@ -25,10 +25,10 @@ What every model, column and semantic field must say about itself, and where tha
 
 ## What CI will check (phase 4 input)
 
-A small check over dbt's `manifest.json`, run in CI on every target, that fails when:
-- a model, seed or source has no description (M1);
+dbt-project-evaluator (1.x, see [naming and style](naming-and-style.md#dbt-project-evaluator)) checks that models and sources have descriptions (M1). It doesn't check columns, so a small script over dbt's `manifest.json`, run in CI on every target, fails when:
+- a seed has no description (M1);
 - a model or seed column in the warehouse has no YAML description (M2);
 - `persist_docs` is off for staging, marts or seeds (M4);
 - a metric has no description, or two semantic fields share a synonym (M5).
 
-The tool (a custom script, or the `dbt-project-evaluator` package) is decided in design 04.
+How the two are wired into CI is decided in design 04.

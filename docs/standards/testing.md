@@ -38,5 +38,6 @@ Which tests every layer needs, from the load through the AI answers. Tests are p
 - `dbt build` on every target, which runs T1–T8.
 - The reader check (T9) and the NL check (T10) on Snowflake and Databricks, as each platform's reader identity.
 - Parity (T11) against the committed golden answers.
-- A manifest check that every model has a key test (T1), and that every column declared as a foreign entity has a `relationships` test (T2). Plain `_id` columns aren't enough to go on: `order_id` on the fact has no table to join to.
-- A manifest check that every model with a `customer_key` column is covered by `assert_customer_keys_pseudonymized` (T5).
+- dbt-project-evaluator's `fct_missing_primary_key_tests` for T1 (see [naming and style](naming-and-style.md#dbt-project-evaluator)).
+- A manifest check that every column declared as a foreign entity has a `relationships` test (T2). Plain `_id` columns aren't enough to go on: `order_id` on the fact has no table to join to.
+- The manifest check also confirms that every model with a `customer_key` column is covered by `assert_customer_keys_pseudonymized` (T5).
