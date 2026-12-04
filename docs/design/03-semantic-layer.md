@@ -1,6 +1,6 @@
 # Design 03: Semantic layer (and a sketch of parity tests)
 
-Status: **revision 15. H1–H13 are decided** (approved 2026-11-17). D9 turns 1–2 are built. Section A revisits the phase 3 sketch from [design 02 §A](02-dbt-models.md) using findings checked on 2026-11-16. Section B sketches phase 4. Section C turns what the phase 4 sketch found into phase 3 requirements. Section D is the phase 3 design. Revisions 3–5 removed the sort columns and `city`, made `return_reason` a dimension, justified the ratio denominators and added a unit-based return rate. Revision 6 recorded approval: H13 stays "before returns" for v1, and H11 is approved as proposed. Revision 7 recorded turn 1 as built and added the column check it showed is needed (S3, turn 2). Revision 8 recorded turn 2 as built. Revision 9 drops the semantic model's `name: sales` override. The semantic model is now `fct_order_lines`, and `sales` names only the model that builds `semantic.sales`. Revision 10 records the Snowflake account and H10's outcome. Revision 11 follows 02A revision 7: provisioning is a Snowsight script, your dbt sign-in is browser plus MFA, and V11 checks it. Revision 12 records Snowflake provisioning as done (2026-11-23). Revision 13 records bootstrap as done and V11 as resolved (2026-11-25). Revision 14 records turn 3's load, marts build and semantic-view setup (2026-11-26). Revision 15 closes turn 3 (V5, V6 and V10 resolved) and adds the NL check stub and V12 (2026-11-29).
+Status: **revision 16. H1–H13 are decided** (approved 2026-11-17). D9 turns 1–2 are built. Section A revisits the phase 3 sketch from [design 02 §A](02-dbt-models.md) using findings checked on 2026-11-16. Section B sketches phase 4. Section C turns what the phase 4 sketch found into phase 3 requirements. Section D is the phase 3 design. Revisions 3–5 removed the sort columns and `city`, made `return_reason` a dimension, justified the ratio denominators and added a unit-based return rate. Revision 6 recorded approval: H13 stays "before returns" for v1, and H11 is approved as proposed. Revision 7 recorded turn 1 as built and added the column check it showed is needed (S3, turn 2). Revision 8 recorded turn 2 as built. Revision 9 drops the semantic model's `name: sales` override. The semantic model is now `fct_order_lines`, and `sales` names only the model that builds `semantic.sales`. Revision 10 records the Snowflake account and H10's outcome. Revision 11 follows 02A revision 7: provisioning is a Snowsight script, your dbt sign-in is browser plus MFA, and V11 checks it. Revision 12 records Snowflake provisioning as done (2026-11-23). Revision 13 records bootstrap as done and V11 as resolved (2026-11-25). Revision 14 records turn 3's load, marts build and semantic-view setup (2026-11-26). Revision 15 closes turn 3 (V5, V6 and V10 resolved) and adds the NL check stub and V12 (2026-11-29). Revision 16 follows design 02 E11: the time spine is `dim_date` (2026-12-04).
 
 Phases in this doc:
 
@@ -133,7 +133,7 @@ flowchart LR
     f["fct_order_lines<br/>entity order_line · metrics"]
     c["dim_customers<br/>entity customer"]
     pr["dim_products<br/>entity product"]
-    ts["time_spine_daily<br/>time_spine"]
+    ts["dim_date<br/>time_spine"]
   end
   def -->|dbt parse| g[("graph")]
   g --> rs{{"semgen macros<br/>render_semantic('fct_order_lines')"}}
@@ -217,7 +217,7 @@ The semantic definition goes into the existing entries in `_marts__models.yml`. 
       - name: region
         dimension: {type: categorical}
 
-  - name: time_spine_daily
+  - name: dim_date
     time_spine: {standard_granularity_column: date_day}
     columns:
       - name: date_day
