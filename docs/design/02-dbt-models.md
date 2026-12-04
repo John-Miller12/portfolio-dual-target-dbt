@@ -1,6 +1,6 @@
 # Design 02: dbt models (and a sketch of the semantic layer)
 
-Status: **revision 12. Phase 2 is complete:** B9 steps 1–4 are done, and 66 checks pass on DuckDB. E1–E10 are decided. Revision 12 adds E10: descriptions are written to the warehouse as comments. Revision 8 added `return_category` (B4, E9), recorded why the fact uses an inner join (B5), and closed out phase 2. Revision 9 dropped the return-category sort column and stated that `return_reason` is carried alongside the category. Revision 10 dropped `age_band_order` as well. Revision 11 drops `city` in staging (02A G10) and adds `return_category` to the marts diagram, where it had been missed. Phase 3 continues in [design 03](03-semantic-layer.md). Revision 3 follows 02A revision 2: no raw masks, and a scoped admin role. Governance, RBAC and ID masking are in the child doc [02A](02a-governance-rbac.md), and this doc includes their effects on phase 2.
+Status: **revision 13. Phase 2 is complete:** B9 steps 1–4 are done, and 66 checks pass on DuckDB. E1–E11 are decided. Revision 13 (2026-12-04) adds E11: the time spine is renamed `dim_date`. Revision 12 adds E10: descriptions are written to the warehouse as comments. Revision 8 added `return_category` (B4, E9), recorded why the fact uses an inner join (B5), and closed out phase 2. Revision 9 dropped the return-category sort column and stated that `return_reason` is carried alongside the category. Revision 10 dropped `age_band_order` as well. Revision 11 drops `city` in staging (02A G10) and adds `return_category` to the marts diagram, where it had been missed. Phase 3 continues in [design 03](03-semantic-layer.md). Revision 3 follows 02A revision 2: no raw masks, and a scoped admin role. Governance, RBAC and ID masking are in the child doc [02A](02a-governance-rbac.md), and this doc includes their effects on phase 2.
 
 Phases in this doc:
 
@@ -47,7 +47,7 @@ These are the requirements that would force rework if phase 2 ignored them.
 | R2 | Snowflake needs a **declared primary key** on each joined table. Databricks silently returns wrong numbers if a join isn't truly many-to-one. | Every mart has a **single-column key**, tested `unique` and `not_null`. Every foreign key on the fact is tested with `relationships`. |
 | R3 | Metric expressions have to translate between two SQL dialects, and decimal arithmetic types differ between engines. | **Line amounts are computed once, in the fact table, cast to explicit decimal types.** Semantic-layer metrics then only use `SUM`, `COUNT` and `COUNT(DISTINCT)`, which are trivially portable. |
 | R4 | Parity (phase 4) compares the semantic layer with **plain SQL on the marts**. | The marts are the reference implementation and must run identically on DuckDB, Snowflake and Databricks. |
-| R5 | MetricFlow **requires a time spine** for time-based metrics. | Phase 2 builds `time_spine_daily`, which doubles as a date dimension. |
+| R5 | MetricFlow **requires a time spine** for time-based metrics. | Phase 2 builds `dim_date`, which doubles as a date dimension. |
 | R6 | Names in the semantic layer are what business users and Claude see. | Mart column names are the business names (`customer_segment`, `category_name`, `net_amount`), so the semantic layer doesn't need renames. |
 | R7 | Timestamps differ by platform. Databricks `TIMESTAMP` carries a time zone. Snowflake's default is `TIMESTAMP_NTZ`. | One dispatched macro, `type_timestamp_ntz()`, used wherever a timestamp is built. |
 | R8 | DuckDB has no semantic objects. | Semantic models are disabled on DuckDB. The marts and the plain-SQL parity baseline still run there. |
@@ -91,7 +91,7 @@ dbt_scope/
     marts/
       _marts__models.yml
       dim_customers.sql  dim_products.sql  fct_order_lines.sql
-      time_spine_daily.sql
+      dim_date.sql
     semantic/              # phase 3; empty for now
   tests/                   # singular tests (reconciliation, ID masking)
 ```
@@ -122,7 +122,7 @@ flowchart LR
     dc[dim_customers]
     dp[dim_products]
     f[fct_order_lines]
-    ts[time_spine_daily]
+    ts[dim_date]
   end
   subgraph semantic["semantic · phase 3"]
     sv{{"orders semantic view /<br/>metric view"}}
@@ -193,7 +193,7 @@ Notes on the mapping:
 erDiagram
   fct_order_lines }o--|| dim_customers : customer_key
   fct_order_lines }o--|| dim_products : product_id
-  fct_order_lines }o--|| time_spine_daily : order_date
+  fct_order_lines }o--|| dim_date : order_date
   fct_order_lines {
     varchar order_line_id PK
     varchar order_id
@@ -230,12 +230,12 @@ erDiagram
     varchar category_id
     varchar category_name
   }
-  time_spine_daily {
+  dim_date {
     date date_day PK
   }
 ```
 
-**Time spine (as built).** `time_spine_daily` uses `dbt.date_spine`, which ships with dbt-core and is dispatched per adapter, so it needs no package (E5). It covers 2020-01-01 to 2026-12-31: whole calendar years from the earliest sign-up to the latest return. `date_spine`'s `end_date` is **exclusive** (`2027-01-01`); verification caught this when the first build stopped at 2026-12-30. A `relationships` test from `fct_order_lines.order_date` to `date_day` fails if the data ever outgrows the range.
+**Time spine (as built).** `dim_date` uses `dbt.date_spine`, which ships with dbt-core and is dispatched per adapter, so it needs no package (E5). It covers 2020-01-01 to 2026-12-31: whole calendar years from the earliest sign-up to the latest return. `date_spine`'s `end_date` is **exclusive** (`2027-01-01`); verification caught this when the first build stopped at 2026-12-30. A `relationships` test from `fct_order_lines.order_date` to `date_day` fails if the data ever outgrows the range.
 
 **Join direction (as built).** `fct_order_lines` is at line grain and joins `stg_order_details` to `stg_orders`, a many-to-one lookup of `customer_key`, `order_date` and `ordered_at`. It's an **inner join**. Starting from orders (`orders LEFT JOIN lines`) would suit an order-grain model, but here it would produce a row with a NULL `order_line_id` for any order with no lines, which breaks the grain. On this data, inner and `lines LEFT JOIN orders` give identical results: every order has lines and every line has an order. They differ only on bad data. An inner join drops an orphan line, and `assert_marts_reconcile` (row count against raw) and the staging `relationships` test catch it. A left join keeps the line with a NULL `customer_key`, and the `not_null` test catches it.
 
@@ -291,6 +291,7 @@ The fact table keeps order-level attributes on each line (`order_id`, `order_dat
 | E8 | Cast style | **The `::` shorthand with uppercase types**, e.g. `gender::STRING`, `unit_price::DECIMAL(18, 2)`. dbt doesn't translate SQL between dialects, so the syntax must be native everywhere, and `::` is native on Snowflake, DuckDB and Databricks ([Databricks docs](https://docs.databricks.com/aws/en/sql/language-manual/functions/coloncolonsign)). `::` binds more tightly than `\|\|` and arithmetic, so **concatenations and other multi-part expressions are wrapped in parentheses** before the cast, e.g. `(order_date::STRING \|\| ' ' \|\| order_time)::{{ type_timestamp_ntz() }}`. |
 | E9 | Return categories | **Six categories in staging, by cause, kept alongside `return_reason`; no sort column** (B4, revision 9). They're built with a CASE that has no ELSE, so an unmapped reason fails a test. A subagent proposed the grouping, and the main session reviewed it, renaming "Product Safety" to "Adverse Reaction": a skin reaction can be specific to the customer, so "safety" claimed too much. |
 | E10 | Descriptions in the warehouse | **`persist_docs` (relation and columns) on staging, marts and seeds** (revision 12, 2026-11-25). A YAML description alone only reaches dbt docs; the first Snowflake build showed no comments. The semantic folder is excluded because it renders its own comments (design 03, S7). dlt's raw tables get none, since dbt doesn't create them. Columns without a description get an empty comment. |
+| E11 | Name of the calendar model | **`dim_date`** (revision 13, 2026-12-04; was `time_spine_daily`). It's a date dimension that also serves as MetricFlow's time spine, and the semantic layer finds the spine by its `time_spine` config, not its name. `dim_` follows the marts naming convention, so dbt-project-evaluator needs no exception for it (naming standard N3). |
 
 The governance decisions G1–G7 are in [02A §9](02a-governance-rbac.md).
 
@@ -298,5 +299,5 @@ The governance decisions G1–G7 are in [02A §9](02a-governance-rbac.md).
 
 1. ✅ **Skeleton (done):** `dbt_scope/` with `dbt_project.yml`, `profiles.yml`, `generate_schema_name`, `type_timestamp_ntz`, and the DuckDB versions of the governance macros (`pseudonymize`, plus a no-op `grant_reader`). `provision_platform_admin` and `bootstrap` wait for phase 3, when they can be run against real accounts. Add the dbt packages to `pyproject.toml`. Move the seeds, then run `dbt debug` and `dbt seed` on DuckDB.
 2. ✅ **Sources and staging (done):** `_staging__sources.yml` and the five staging models with their tests, including the ID-masking test.
-3. ✅ **Marts (done):** the three marts plus `time_spine_daily`, `_marts__models.yml`, `assert_marts_reconcile`, and the ID-masking test extended to the marts. 66 checks pass. Totals match an independent half-up recompute from the CSV: gross 791,932.47, discount 29,983.98, net 761,948.49, cost 550,322.59, margin 211,625.90. Negative tests on a damaged copy of the database fail as intended.
+3. ✅ **Marts (done):** the three marts plus `dim_date`, `_marts__models.yml`, `assert_marts_reconcile`, and the ID-masking test extended to the marts. 66 checks pass. Totals match an independent half-up recompute from the CSV: gross 791,932.47, discount 29,983.98, net 761,948.49, cost 550,322.59, margin 211,625.90. Negative tests on a damaged copy of the database fail as intended.
 4. ✅ **Close out phase 2 (done):** this doc is updated as built. Section A continues in [design 03](03-semantic-layer.md), which turns it into a full phase 3 proposal, including the Snowflake and Databricks governance macros from 02A.
