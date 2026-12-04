@@ -101,7 +101,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('time_spine_daily')
+                to: ref('dim_date')
                 field: date_day
         granularity: day
         dimension: {type: time}
@@ -276,8 +276,8 @@ models:
         denominator: net_revenue
         config: {meta: {synonyms: [value return rate, returned share of revenue]}}
 
-  - name: time_spine_daily
-    description: One row per calendar day, 2020-01-01 to 2026-12-31. MetricFlow time spine and date dimension.
+  - name: dim_date
+    description: One row per calendar day, 2020-01-01 to 2026-12-31. The date dimension, and MetricFlow's time spine.
     time_spine:
       standard_granularity_column: date_day
     columns:

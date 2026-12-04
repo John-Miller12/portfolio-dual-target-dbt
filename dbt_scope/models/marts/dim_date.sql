@@ -1,4 +1,5 @@
--- One row per calendar day (design 02, R5). Only date_day is stored: grains
+-- One row per calendar day: the date dimension, and MetricFlow's time spine
+-- (design 02, R5 and E11). Only date_day is stored: grains
 -- are computed with DATE_TRUNC, never week-number functions, which differ
 -- on Snowflake (design 02, A4 note).
 --
