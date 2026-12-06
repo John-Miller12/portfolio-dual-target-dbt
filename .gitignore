@@ -228,3 +228,11 @@ __marimo__/
 
 # dbt packages (installed by dbt deps; package-lock.yml is committed)
 dbt_packages/
+
+# Private keys (security standard X3). Service-user keys live in ~/.snowflake/,
+# outside the repo, and are encrypted with a passphrase. These patterns are a
+# second line of defence: if a key is ever generated or copied into the repo
+# by mistake, git won't pick it up. A committed key would be public for good,
+# since the repo is public and history keeps it even after deletion.
+*.p8
+*.pem
