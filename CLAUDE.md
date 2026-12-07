@@ -24,6 +24,8 @@ uv run python load/pipeline.py duckdb                          # from the repo r
 cd dbt_scope && DBT_DUCKDB_PATH=../.local/dev.duckdb uv run dbt build --target duckdb
 ```
 
+Warehouse settings (account, user, hosts, key path) are in the repo-root `.env`, which is gitignored and holds no secrets; `.env.example` is its committed template. Commands that need them use `uv run --env-file .env …`. Don't read `.env` into the conversation, and never add a secret to it.
+
 **Never run anything against Snowflake or Databricks:** no dbt command with a warehouse target (`compile` included, since it connects), no warehouse load, no check against a warehouse. The user runs these, because they need a browser sign-in with MFA or a key passphrase at the keyboard. Give the exact commands, then wait for the results.
 
 ## How we work

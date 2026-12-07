@@ -1,6 +1,9 @@
 # Targets (design 02, B7; 02A section 5).
 # Credentials always come from env_var(), never from this file. Secrets use
 # the DBT_ENV_SECRET_ prefix so dbt scrubs them from logs.
+# Non-secret settings (account, user, hosts, paths) live in the repo-root
+# .env, which is gitignored; .env.example is its template. Load it with
+# `uv run --env-file .env ...` (security standard X1).
 # Your Snowflake sign-in is the browser (Snowflake OAuth for local
 # applications, password + MFA); no secret is stored for your user (02A
 # revision 7). ACCOUNTADMIN setup is a Snowsight script, not a target:
