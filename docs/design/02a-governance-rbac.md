@@ -1,6 +1,6 @@
 # Design 02A: Governance, RBAC and customer ID masking
 
-Status: **revision 14**. G1–G11 are decided. Revision 4 added G9, where the name `governance` may live in the dbt project. Revision 5 added G10: `city` is dropped in staging. Revision 6 records the Snowflake account (2026-11-21), adds the cross-region inference setting to provisioning, and sets how people and dbt sign in (section 5). Revision 7 (2026-11-23) moves your own sign-in to the browser with MFA, so no secret is stored for your user. Because Snowflake blocks `ACCOUNTADMIN` from that sign-in, provisioning becomes a SQL script run in Snowsight instead of a dbt macro. Revision 8 (2026-11-23) records Snowflake provisioning as done, keeps the salt out of dbt's local files (section 4), lets `TRANSFORMER` create the seed tables in `raw` (section 6), and creates the function with `IF NOT EXISTS`. Revision 9 (2026-11-25) records Snowflake bootstrap as done and V5 as mostly resolved. Revision 10 has your local dlt loads sign in the same way, as `LOADER`. Revision 11 resolves V5: `SVC_MCP` was created by a bootstrap rerun (2026-11-29). Revision 12 (2026-11-29) widens control ② to the tables a semantic view uses, because Cortex Analyst needs them, and adds control ③: the MCP server exposes only the AI query tool. Revision 13 (2026-12-04) renames the reader check's example mart to `dim_date` (design 02, E11); no semantic view uses it, so the reader must still be refused. Revision 14 (2026-12-07) designs the Databricks side now that the workspace exists: V2 is resolved, you sign in through the browser, the scoped admin service principal is dropped, the reader starts with `SELECT` on the metric view only (V13), and CI is planned to sign in without a stored secret. V1, V3 and V4 are resolved, V5 is deferred, and V2 has a cost-based fallback.
+Status: **revision 15**. G1–G11 are decided. Revision 4 added G9, where the name `governance` may live in the dbt project. Revision 5 added G10: `city` is dropped in staging. Revision 6 records the Snowflake account (2026-11-21), adds the cross-region inference setting to provisioning, and sets how people and dbt sign in (section 5). Revision 7 (2026-11-23) moves your own sign-in to the browser with MFA, so no secret is stored for your user. Because Snowflake blocks `ACCOUNTADMIN` from that sign-in, provisioning becomes a SQL script run in Snowsight instead of a dbt macro. Revision 8 (2026-11-23) records Snowflake provisioning as done, keeps the salt out of dbt's local files (section 4), lets `TRANSFORMER` create the seed tables in `raw` (section 6), and creates the function with `IF NOT EXISTS`. Revision 9 (2026-11-25) records Snowflake bootstrap as done and V5 as mostly resolved. Revision 10 has your local dlt loads sign in the same way, as `LOADER`. Revision 11 resolves V5: `SVC_MCP` was created by a bootstrap rerun (2026-11-29). Revision 12 (2026-11-29) widens control ② to the tables a semantic view uses, because Cortex Analyst needs them, and adds control ③: the MCP server exposes only the AI query tool. Revision 13 (2026-12-04) renames the reader check's example mart to `dim_date` (design 02, E11); no semantic view uses it, so the reader must still be refused. Revision 14 (2026-12-07) designs the Databricks side now that the workspace exists: V2 is resolved, you sign in through the browser, the scoped admin service principal is dropped, the reader starts with `SELECT` on the metric view only (V13), and CI is planned to sign in without a stored secret. Revision 15 (2026-12-09) revises G11 to follow security standard X6 and the new X11: your builds and loads run as the `svc_dev` service principal, whose secret you type in per session, not as your admin user. Tables are handed to the `transformers` group (V15). V1, V3 and V4 are resolved, V5 is deferred, and V2 has a cost-based fallback.
 
 This is a child of design 02. It covers who can see what on each platform, how customer IDs are hidden, and the one-time admin setup.
 
@@ -154,28 +154,34 @@ flowchart TD
 
 Databricks has no equivalent of Snowflake's `USE ROLE`. Privileges belong to the identity: a user, a group, or a **service principal** (Databricks' word for a non-human account, like a Snowflake service user). On Free Edition you are automatically a full workspace admin, and that can't be scaled down.
 
-**Revision 14: no scoped admin identity.** Revisions 1–13 planned a `platform_admins` group holding an admin service principal to run bootstrap, as the counterpart of `PLATFORM_ADMIN`. It's dropped. On Snowflake the scoped role lowers *your* privileges during daily work. On Databricks nothing can lower them: you would create that principal with your own admin rights, and its secret would be one more credential to protect, for no reduction in what you can do. So **you run bootstrap and your own builds and loads, signed in through the browser.** Least privilege is shown where it can be: every identity that runs without you (the MCP reader now, CI in phase 4) is a service principal in a narrow group.
+**Revision 15: the identity is the scope.** Revision 14 had you build and load as yourself, through the browser, which meant every build ran with full admin rights. That broke security standard X6 (no build runs as an admin role), and X6 wins: a preference for not handling secrets doesn't outrank least privilege. So your builds and loads run as **`svc_dev`**, a service principal in `transformers` and `loaders`. Its OAuth secret is typed in per session, which keeps a person in the loop (X11) as the browser sign-in did.
+
+**Your admin user does only what needs an admin:** the UI setup, and `bootstrap()`, once and after review. That's the Databricks counterpart of Snowflake's provisioning script run as `ACCOUNTADMIN`. A scoped `platform_admins` principal for bootstrap (revisions 1–13) stays dropped: bootstrap is rare and reviewed, and that principal would be a fourth secret.
 
 ```mermaid
 flowchart TD
-  YOU["You · workspace admin<br/>browser sign-in (OAuth, MFA)"] -->|"UI, once"| SETUP["groups · service principals<br/>warehouse permissions"]
-  YOU -->|"bootstrap() · target databricks"| OBJ["schemas · grants to groups<br/>governance.pseudonymize()"]
-  YOU -->|"dlt load · dbt build"| DATA["raw → staging → marts → semantic"]
-  SVCMCP["svc_mcp<br/>service principal · OAuth secret"] -->|"member of"| SR["semantic_readers"]
-  SVCPIPE["svc_pipeline · phase 4<br/>service principal · GitHub OIDC"] -->|"member of"| TL["transformers · loaders"]
+  YOU["You · workspace admin<br/>browser sign-in (MFA)"] -->|"UI, once"| SETUP["groups · service principals<br/>warehouse permissions"]
+  YOU -->|"bootstrap() · target databricks_admin"| OBJ["schemas · grants to groups<br/>governance.pseudonymize()"]
+  SVCDEV["svc_dev · run by you<br/>OAuth secret typed in per session"] -->|"member of"| TL["transformers · loaders"]
+  SVCPIPE["svc_pipeline · CI, phase 4<br/>GitHub OIDC, no stored secret"] -->|"member of"| TL
+  TL -->|"dlt load · dbt build · target databricks"| DATA["raw → staging → marts → semantic<br/>owned by transformers"]
+  SVCMCP["svc_mcp<br/>OAuth secret typed in per session"] -->|"member of"| SR["semantic_readers"]
   SR -->|"SELECT on metric views"| SEM["semantic.sales"]
   SR -.->|"no grant"| MR["raw · staging · marts"]
 ```
 
-| Identity | Signs in with | Used for |
-|---|---|---|
-| You (workspace admin) | Browser: dbt-databricks `auth_type: oauth` with no client secret, and the Databricks SDK's browser sign-in for dlt. Tokens are cached locally; no token is stored in a file. | UI setup once, then `bootstrap()`, loads and builds, all through the `databricks` target |
-| `svc_mcp`, in `semantic_readers` | OAuth client ID and secret (machine-to-machine). The secret is kept in the password manager and typed in per session, like `SVC_MCP`'s key passphrase. | The reader check, the NL check through Genie, and the MCP server (phase 5) |
-| `svc_pipeline`, in `transformers` and `loaders` | Phase 4: GitHub Actions' OIDC token, exchanged for a Databricks token through federation (dbt-databricks `auth_type: env-oidc`), so CI stores no secret. | CI loads and builds |
+| Identity | Signs in with | Used for | dbt target |
+|---|---|---|---|
+| You (workspace admin) | Browser: dbt-databricks `auth_type: oauth` with no client secret. Tokens are cached locally. | UI setup once, then `bootstrap()` | `databricks_admin` |
+| `svc_dev`, in `transformers` and `loaders` | OAuth client ID and secret (machine-to-machine), the secret typed in per session | Loads and builds you run | `databricks` |
+| `svc_mcp`, in `semantic_readers` | OAuth client ID and secret, the secret typed in per session | The reader check, the NL check through Genie, the MCP server (phase 5) | `databricks_reader` |
+| `svc_pipeline`, in `transformers` and `loaders` | Phase 4: GitHub Actions' OIDC token, exchanged through federation (dbt-databricks `auth_type: env-oidc`), so CI stores no secret | CI loads and builds | design 04 |
 
-**The personal access token in the `databricks` target is removed.** A token in an environment variable is a long-lived secret; the browser sign-in replaces it, as on Snowflake (revision 7).
+**`svc_dev` and `svc_pipeline` are kept apart.** CI keeps no secret at all, the audit log shows whether a person or CI ran something, and either one can be revoked alone.
 
-**Ownership, a phase 4 item.** Objects you build are owned by you. When CI takes over production builds, it can't replace tables it doesn't own, so the handover either transfers ownership to `transformers` or drops your build first. Design 04 decides.
+**Tables belong to `transformers` (V15).** Databricks makes the creator the owner, and only an owner can replace a table, so `svc_pipeline` couldn't rebuild what `svc_dev` built. A post-hook on staging, marts and semantic hands each object to the `transformers` group, so any member can rebuild it. dlt's raw tables are handed to `loaders` the same way, in `load/pipeline.py`.
+
+**The personal access token in the `databricks` target is removed.** A token in an environment variable is a long-lived secret with no person present (X11).
 
 ## 6. Runtime roles and grants
 
@@ -194,13 +200,13 @@ flowchart TD
 
 ### Databricks (Free Edition)
 
-Groups and service principals are created in the UI (they can't be created in SQL). Every grant below is made by `bootstrap()`, to groups, never to individual identities. Revision 14 adds `CREATE VOLUME` on `raw` for `loaders`, because dlt stages its files in a volume there, and `CREATE TABLE` on `raw` for `transformers`, for the seeds (as on Snowflake).
+Groups and service principals are created in the UI (they can't be created in SQL). Every grant below is made by `bootstrap()`, to groups, never to individual identities. `CAN USE` on the SQL warehouse is set in the UI for all three groups. Revision 14 adds `CREATE VOLUME` on `raw` for `loaders`, because dlt stages its files in a volume there, and `CREATE TABLE` on `raw` for `transformers`, for the seeds (as on Snowflake).
 
 | Group | Members | Privileges (workspace catalog) |
 |---|---|---|
-| `loaders` | `svc_pipeline` (phase 4) | `USE CATALOG`. `USE SCHEMA`, `CREATE TABLE` and `CREATE VOLUME` on `raw`. |
-| `transformers` | `svc_pipeline` (phase 4) | `USE CATALOG`. `USE SCHEMA`, `SELECT` and `CREATE TABLE` on `raw`. All privileges on `staging`, `marts` and `semantic`. `USE SCHEMA` on `governance`, and `EXECUTE` on `governance.pseudonymize`. |
-| `semantic_readers` | `svc_mcp` | `USE CATALOG`. `USE SCHEMA` on `semantic`. **`SELECT` on metric views only**, granted by the `grant_reader()` post-hook. `CAN USE` on the SQL warehouse (set in the UI). |
+| `loaders` | `svc_dev`; `svc_pipeline` (phase 4) | `USE CATALOG`. `USE SCHEMA`, `CREATE TABLE` and `CREATE VOLUME` on `raw`. |
+| `transformers` | `svc_dev`; `svc_pipeline` (phase 4) | `USE CATALOG`. `USE SCHEMA`, `SELECT` and `CREATE TABLE` on `raw`. All privileges on `staging`, `marts` and `semantic`, and ownership of what's built there (V15). `USE SCHEMA` on `governance`, and `EXECUTE` on `governance.pseudonymize`. |
+| `semantic_readers` | `svc_mcp` | `USE CATALOG`. `USE SCHEMA` on `semantic`. **`SELECT` on metric views only**, granted by the `grant_reader()` post-hook. |
 
 **Why the reader starts narrower than on Snowflake (V13).** On Snowflake, control ② was widened to the tables a semantic view uses, because Cortex Analyst refused without them (revision 12). Databricks views, metric views included, run with their owner's rights, so `SELECT` on the metric view should be enough for SQL and for Genie. The design starts narrow and widens only if the reader or NL check is refused, the same way Snowflake's widening was found.
 
@@ -235,7 +241,7 @@ sequenceDiagram
 **Admin checklist** (it goes into a README when the accounts exist):
 
 1. **Snowflake:** start the trial at the start of phase 3, since the 30-day clock starts at signup. **Standard Edition is enough** (V1). Generate RSA key pairs for `SVC_PIPELINE` and `SVC_MCP`.
-2. **Databricks:** sign up for Free Edition (done 2026-12-07). In the workspace settings, create the groups `loaders`, `transformers` and `semantic_readers`, and the service principal `svc_mcp` in `semantic_readers`, with an OAuth secret kept in the password manager. Give `semantic_readers` `CAN USE` on the SQL warehouse. No personal access token (revision 14).
+2. **Databricks:** sign up for Free Edition (done 2026-12-07). In the workspace settings, create the groups `loaders`, `transformers` and `semantic_readers`, and the service principals `svc_dev` (in `transformers` and `loaders`) and `svc_mcp` (in `semantic_readers`), each with an OAuth secret kept in the password manager. Give all three groups `CAN USE` on the SQL warehouse. No personal access token (revisions 14–15).
 3. **Salt:** generate it once (`openssl rand -hex 32`) and store it in your password manager.
 4. **Provision, then bootstrap,** once per platform.
 5. **CI secrets:** the `SVC_PIPELINE` key on Snowflake. Databricks CI needs none: it signs in with GitHub's OIDC token (revision 14). The MCP credentials stay local.
@@ -264,7 +270,7 @@ sequenceDiagram
 | **G8** | **Dynamic masking on raw** | **Dropped on both platforms.** Raw is protected by grants, and the phase 4 access check enforces that. This supersedes G5. |
 | **G9** | **Where the name `governance` lives in the dbt project** | **Either `macros/governance/` or `models/governance/`, never both.** It's the macros folder today. If governance-owned models are ever needed, the governance folder moves or is renamed so the name still points to one place in the project. The warehouse schema `governance`, which holds the pseudonymize function, deliberately shares the name with whichever folder it is. |
 | **G10** | **City** | **Dropped in staging.** It's too precise, and next to gender, age band and segment it can narrow a group to a handful of people (the smallest of the 10 cities has 9 customers). `region` (5 values) is the only location attribute downstream. |
-| **G11** | **Databricks admin and sign-in** (revision 14) | **You run setup, bootstrap, loads and builds, signed in through the browser; no scoped admin principal and no personal access token.** Free Edition can't lower your admin rights, so a scoped principal would add a credential without reducing risk. Identities that run without you are service principals in narrow groups: `svc_mcp` (OAuth secret, typed in per session) and, in phase 4, `svc_pipeline` (GitHub OIDC, no stored secret). |
+| **G11** | **Databricks admin and sign-in** (revision 14, revised in 15) | **Your admin user, through the browser, does the UI setup and `bootstrap()` only. Your builds and loads run as `svc_dev`** (`transformers`, `loaders`), its OAuth secret typed in per session, so no build runs with admin rights (X6) and a person is present (X11). `svc_mcp` reads; `svc_pipeline` runs CI in phase 4 with GitHub OIDC and no stored secret. Objects are owned by `transformers` (V15). No scoped admin principal and no personal access token. |
 
 ## 10. To verify when the accounts exist
 
@@ -273,6 +279,7 @@ sequenceDiagram
 | ~~V1~~ | ~~Trial accepts Enterprise~~ | **Resolved:** no design dependency on Enterprise |
 | ~~V2~~ *(resolved 2026-12-07: groups, service principals and their OAuth secrets can all be created on Free Edition; the paid-workspace fallback isn't needed)* | Does Databricks Free Edition let us create (a) groups and (b) service principals? | Grants to identities directly, or a paid workspace |
 | V13 | **Is `SELECT` on a metric view enough for `semantic_readers`?** Both a plain `MEASURE()` query and a Genie question, as `svc_mcp`, with no grant on `marts` (revision 14). | Widen `databricks__grant_reader()` to the tables the metric view uses, as on Snowflake (revision 12) |
+| V15 | **A member of `transformers` can hand what it built to the group** (`ALTER TABLE … OWNER TO \`transformers\``, and the same for views and metric views), after which another member can replace it. Checked by building once as `svc_dev` (revision 15). | You transfer ownership by hand when CI takes over in phase 4 |
 | ~~V3~~ | ~~`secret()` inside a function~~ | **Resolved:** the salt goes in the function body, with `EXECUTE` limited to `transformers` |
 | ~~V4~~ | ~~Masks through semantic views~~ | **Resolved, it doesn't matter:** everything the semantic layer touches is already pseudonymous (control ①) |
 | ~~V5~~ *(resolved 2026-11-29: future grants, role grants and `CREATE USER ... TYPE = SERVICE` all work as `PLATFORM_ADMIN`)* | Snowflake: can `PLATFORM_ADMIN` do everything `bootstrap()` needs without `MANAGE GRANTS`? This includes future grants in schemas it owns, granting roles it created, and `CREATE USER ... TYPE = SERVICE`. | Add the specific missing privilege to `provision_platform_admin.sql`, never `MANAGE GRANTS` as a blanket fix |
