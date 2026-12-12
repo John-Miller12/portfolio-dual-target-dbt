@@ -1,6 +1,7 @@
 """Load data/raw/*.csv into the `raw` schema of one target (design 01).
 
     uv run python load/pipeline.py duckdb|snowflake|databricks
+    (warehouse targets: uv run --env-file .env python load/pipeline.py ...)
 
 Everything table-specific comes from load/tables.yml. After the load, each
 table is checked against its CSV: row count, and exact SUM for any declared
@@ -82,6 +83,23 @@ def verify(pipeline, table: str, spec: dict, rows: list[dict]) -> list[str]:
     return failures
 
 
+def hand_to_loaders(pipeline) -> None:
+    """Databricks: give the raw tables and dlt's staging volume to `loaders`.
+
+    The creator owns what it creates, and only an owner can replace it, so
+    without this CI's principal couldn't reload what svc_dev loaded (02A
+    section 5, revision 15, V15). Includes dlt's own _dlt_* tables.
+    """
+    with pipeline.sql_client() as client:
+        for table in pipeline.default_schema.tables:
+            qualified = client.make_qualified_table_name(table)
+            client.execute_sql(f"alter table {qualified} owner to `loaders`")
+            print(f"  {table}: owner -> loaders")
+        volume = client.make_qualified_table_name("_dlt_staging_load_volume")
+        client.execute_sql(f"alter volume {volume} owner to `loaders`")
+        print("  _dlt_staging_load_volume: owner -> loaders")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("target", choices=["duckdb", "snowflake", "databricks"])
@@ -105,7 +123,18 @@ def main() -> None:
             }
         )
     else:
-        destination = target  # credentials from env vars / .dlt/secrets.toml
+        # svc_dev (loaders), its OAuth secret typed in per session (02A
+        # section 5, revision 15; security standard X11). The same secret
+        # variable as dbt's databricks target, so it's typed in once.
+        destination = dlt.destinations.databricks(
+            credentials={
+                "server_hostname": os.environ["DATABRICKS_HOST"],
+                "http_path": os.environ["DATABRICKS_HTTP_PATH"],
+                "catalog": os.environ.get("DATABRICKS_CATALOG", "workspace"),
+                "client_id": os.environ["DATABRICKS_DEV_CLIENT_ID"],
+                "client_secret": os.environ["DBT_ENV_SECRET_DATABRICKS_DEV_CLIENT_SECRET"],
+            }
+        )
 
     sources = {}
     for table, spec in CONTRACT.items():
@@ -129,6 +158,10 @@ def main() -> None:
     if failures:
         sys.exit(f"Verification failed: {', '.join(failures)}")
     print("All checks passed.")
+
+    if target == "databricks":
+        print("Handing ownership to loaders:")
+        hand_to_loaders(pipeline)
 
 
 if __name__ == "__main__":

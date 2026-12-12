@@ -11,6 +11,7 @@ profile: retail
 
 models:
   retail:
+    +post-hook: "{{ hand_to_transformers() }}"   # Databricks: shared owner (02A section 5, V15)
     staging:
       +schema: staging
       +materialized: view
@@ -29,6 +30,7 @@ models:
 
 seeds:
   retail:
+    +post-hook: "{{ hand_to_transformers() }}"
     +schema: raw          # next to the dlt tables (design 01, D4)
     +quote_columns: false # UPPER_SNAKE headers stay unquoted (design 01, D7)
     +persist_docs: {relation: true, columns: true}
