@@ -1,7 +1,11 @@
 {#
     Creates the project's database objects, runtime roles, service users,
     grants and the salted pseudonymize() function (02A sections 4-6).
-    Run as PLATFORM_ADMIN. Idempotent, so a rerun is safe.
+    Idempotent, so a rerun is safe.
+    Snowflake: run as PLATFORM_ADMIN (--target snowflake_admin).
+    Databricks: run as you, the workspace admin, through the browser
+    (--target databricks_admin; 02A G11). Groups and service principals are
+    made in the UI first; this grants to the groups and creates the function.
 
         read -s SALT          # from your password manager; not exported
         dbt --log-level-file none run-operation bootstrap --no-write-json \
@@ -18,12 +22,15 @@
 
     Arguments:
       salt             64 lowercase hex characters (openssl rand -hex 32)
-      svc_pipeline_key RSA public key for SVC_PIPELINE (body only, no
-                       BEGIN/END lines). User skipped if not given.
+      svc_pipeline_key Snowflake only: RSA public key for SVC_PIPELINE (body
+                       only, no BEGIN/END lines). User skipped if not given.
       svc_mcp_key      the same for SVC_MCP
       dry_run          log the statements without running them (default true)
-      database         default RETAIL
-      warehouse        default RETAIL_WH (created by provisioning)
+      database         Snowflake only, default RETAIL. Databricks uses the
+                       target's catalog.
+      warehouse        Snowflake only, default RETAIL_WH (created by
+                       provisioning). Databricks warehouse access is set in
+                       the UI.
 #}
 {% macro bootstrap(salt, svc_pipeline_key=none, svc_mcp_key=none, dry_run=true, database='RETAIL', warehouse='RETAIL_WH') %}
     {%- set args = invocation_args_dict -%}
@@ -115,6 +122,61 @@
     {%- for user, key in [('SVC_PIPELINE', svc_pipeline_key), ('SVC_MCP', svc_mcp_key)] if key is none -%}
         {%- do log("  (" ~ user ~ " skipped: no public key given)", info=true) -%}
     {%- endfor -%}
+    {%- for sql in s -%}
+        {%- do log("  [" ~ loop.index ~ "/" ~ s | length ~ "] " ~ sql | replace(salt_marker, '<redacted>') ~ ";", info=true) -%}
+        {%- if not dry_run -%}
+            {%- do run_query(sql | replace(salt_marker, salt)) -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {%- do log("bootstrap: done" ~ (". Rerun with dry_run: false in --args to apply." if dry_run else "."), info=true) -%}
+{% endmacro %}
+
+{% macro databricks__bootstrap(salt, svc_pipeline_key, svc_mcp_key, dry_run, database, warehouse) %}
+    {#- Your admin user, through the browser, and nothing else (02A G11). -#}
+    {%- if target.name != 'databricks_admin' -%}
+        {{ exceptions.raise_compiler_error(
+            "bootstrap must run as the workspace admin (--target databricks_admin); this target is " ~ target.name) }}
+    {%- endif -%}
+    {%- if svc_pipeline_key is not none or svc_mcp_key is not none -%}
+        {{ exceptions.raise_compiler_error(
+            "bootstrap(): Databricks service principals are created in the UI, not from a key (02A section 5)") }}
+    {%- endif -%}
+    {%- set cat = target.database -%}
+    {%- set fn = cat ~ '.governance.pseudonymize' -%}
+    {%- set s = [] -%}
+
+    {#- Schemas, owned by you. Groups get privileges on them, never ownership. -#}
+    {%- for schema in ['raw', 'staging', 'marts', 'semantic', 'governance'] -%}
+        {%- do s.append("create schema if not exists " ~ cat ~ "." ~ schema) -%}
+    {%- endfor -%}
+    {%- for grp in ['loaders', 'transformers', 'semantic_readers'] -%}
+        {%- do s.append("grant use catalog on catalog " ~ cat ~ " to `" ~ grp ~ "`") -%}
+    {%- endfor -%}
+
+    {#- loaders: dlt writes raw, staging its files in a volume there (02A section 6, revision 14). -#}
+    {%- do s.append("grant use schema, create table, create volume on schema " ~ cat ~ ".raw to `loaders`") -%}
+
+    {#- transformers: read raw (schema-level SELECT covers future tables too) and seed
+        into it; build staging, marts and semantic. -#}
+    {%- do s.append("grant use schema, select, create table on schema " ~ cat ~ ".raw to `transformers`") -%}
+    {%- for schema in ['staging', 'marts', 'semantic'] -%}
+        {%- do s.append("grant all privileges on schema " ~ cat ~ "." ~ schema ~ " to `transformers`") -%}
+    {%- endfor -%}
+    {%- do s.append("grant use schema on schema " ~ cat ~ ".governance to `transformers`") -%}
+
+    {#- semantic_readers: the schema only. SELECT on each metric view comes from
+        grant_reader() (02A section 6, V13). -#}
+    {%- do s.append("grant use schema on schema " ~ cat ~ ".semantic to `semantic_readers`") -%}
+
+    {#- The salted function (02A section 4). IF NOT EXISTS: no silent salt rotation.
+        EXECUTE for transformers only keeps its body from everyone else (V3). -#}
+    {%- set salt_marker = '__SALT__' -%}
+    {%- do s.append("create function if not exists " ~ fn ~ "(value string) returns string"
+        ~ " comment 'Salted SHA-256 pseudonym (02A section 3)'"
+        ~ " return sha2('" ~ salt_marker ~ "' || ':' || value, 256)") -%}
+    {%- do s.append("grant execute on function " ~ fn ~ " to `transformers`") -%}
+
+    {%- do log("bootstrap: " ~ ("DRY RUN, nothing executed" if dry_run else "executing") ~ " as the workspace admin, catalog " ~ cat, info=true) -%}
     {%- for sql in s -%}
         {%- do log("  [" ~ loop.index ~ "/" ~ s | length ~ "] " ~ sql | replace(salt_marker, '<redacted>') ~ ";", info=true) -%}
         {%- if not dry_run -%}
