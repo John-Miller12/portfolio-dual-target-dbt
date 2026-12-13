@@ -14,23 +14,23 @@ flowchart LR
   p5 --> p6
   classDef done fill:#d7f0dd,stroke:#2e7d32
   classDef now fill:#fff4d6,stroke:#b7791f
-  class p1,p2 done
-  class p3 now
+  class p1,p2,p3 done
+  class p4,p5 now
 ```
 
 ## 1–2. Load and dbt models (done)
 
 [Design 01](design/01-data-loading.md), [design 02](design/02-dbt-models.md), [02A](design/02a-governance-rbac.md).
 
-## 3. Semantic layer (finishing)
+## 3. Semantic layer (done 2026-12-13)
 
 [Design 03](design/03-semantic-layer.md), section D9.
 
 - [x] Turns 1–3: the definition, the renderer, and Snowflake (semantic view, Cortex Analyst, NL check).
 - [x] Turn 4, steps 4a–4d: Databricks bootstrap, load, build, the metric view, and the reader check.
-- [ ] **4e:** the NL check through Genie's Conversation API (V12, and V13's Genie half).
-- [ ] **Turn 5:** close out design 03 as built, and record your membership in `semantic_readers` (so you can edit the Genie space) in 02A.
-- [ ] Small fixes: DuckDB builds only work from `dbt_scope/` (seed paths), while `dbt_project.yml` says to run from the repo root.
+- [x] **4e:** the NL check through Genie's Conversation API; all three questions pass.
+- [x] **Turn 5:** design 03 closed out as built; 02A records `semantic_readers` membership for editing the Genie space.
+- [ ] Small fix, carried into phase 4: DuckDB builds only work from `dbt_scope/` (seed paths), while `dbt_project.yml` says to run from the repo root.
 
 ## 4. CI and parity
 
