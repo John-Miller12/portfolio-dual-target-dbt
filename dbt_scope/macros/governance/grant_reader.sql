@@ -10,7 +10,10 @@
     DuckDB has no roles, so it is a no-op. Snowflake: plain SQL on a semantic
     view needs only SELECT on the view; Cortex Analyst also needs SELECT on its
     tables. USAGE on the marts schema comes from bootstrap(). The marts use
-    copy_grants, so a rebuild keeps these grants. Databricks: design 03, turn 4.
+    copy_grants, so a rebuild keeps these grants.
+    Databricks: SELECT on the metric view only. Views run with their owner's
+    rights, so the reader should need nothing on the marts (02A section 6,
+    V13); widen to the tables, as on Snowflake, only if V13 fails.
     The default raises so a semantic model can't be built on a warehouse
     without its grant being defined.
 #}
@@ -33,4 +36,8 @@
     grant select on table {{ table }} to role READER;
     {%- endfor %}
     grant select on semantic view {{ this }} to role READER
+{%- endmacro %}
+
+{% macro databricks__grant_reader() %}
+    grant select on table {{ this }} to `semantic_readers`
 {%- endmacro %}

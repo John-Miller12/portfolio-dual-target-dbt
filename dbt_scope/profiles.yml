@@ -1,13 +1,18 @@
 # Targets (design 02, B7; 02A section 5).
 # Credentials always come from env_var(), never from this file. Secrets use
 # the DBT_ENV_SECRET_ prefix so dbt scrubs them from logs.
+# Non-secret settings (account, user, hosts, paths) live in the repo-root
+# .env, which is gitignored; .env.example is its template. Load it with
+# `uv run --env-file .env ...` (security standard X1).
 # Your Snowflake sign-in is the browser (Snowflake OAuth for local
 # applications, password + MFA); no secret is stored for your user (02A
 # revision 7). ACCOUNTADMIN setup is a Snowsight script, not a target:
 # admin/snowflake/provision_platform_admin.sql.
-# Still to come: databricks_admin (phase 3), a key-pair CI target (phase 4).
-# Object-name defaults below are placeholders until accounts are set up
-# (design 03, D9 turns 3-4).
+# Databricks has no role switching, so each target is a different identity
+# (02A section 5, revision 15): you through the browser for bootstrap only;
+# service principals, their OAuth secrets typed in per session (security
+# standard X11), for builds, loads and reader checks.
+# Still to come: CI targets (phase 4).
 
 retail:
   target: duckdb
@@ -53,11 +58,33 @@ retail:
       schema: semantic
       threads: 1
 
-    databricks:      # transformers principal (02A section 6)
+    databricks:      # svc_dev (transformers, loaders), OAuth client secret: builds (02A section 5)
       type: databricks
       host: "{{ env_var('DATABRICKS_HOST') }}"
       http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
-      token: "{{ env_var('DBT_ENV_SECRET_DATABRICKS_TOKEN') }}"
+      auth_type: oauth
+      client_id: "{{ env_var('DATABRICKS_DEV_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DBT_ENV_SECRET_DATABRICKS_DEV_CLIENT_SECRET') }}"
       catalog: "{{ env_var('DATABRICKS_CATALOG', 'workspace') }}"
       schema: main   # fallback only
       threads: 4
+
+    databricks_admin: # you, workspace admin, browser sign-in: bootstrap() only (02A G11)
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      auth_type: oauth   # no client secret: dbt-databricks opens the browser
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'workspace') }}"
+      schema: default    # exists in every catalog; bootstrap() creates the project schemas
+      threads: 1
+
+    databricks_reader: # svc_mcp (semantic_readers), OAuth client secret: reader check (02A section 8)
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      auth_type: oauth
+      client_id: "{{ env_var('DATABRICKS_MCP_CLIENT_ID') }}"
+      client_secret: "{{ env_var('DBT_ENV_SECRET_DATABRICKS_MCP_CLIENT_SECRET') }}"
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'workspace') }}"
+      schema: semantic
+      threads: 1

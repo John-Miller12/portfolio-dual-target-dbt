@@ -7,7 +7,7 @@ Rules that every change to this repo follows. They differ from the design docs i
 | [metadata.md](metadata.md) | Descriptions, comments in the warehouse, semantic-layer metadata | M1–M7 |
 | [testing.md](testing.md) | Required tests per layer, governance tests, AI answer and parity checks | T1–T11 |
 | [naming-and-style.md](naming-and-style.md) | Names, folders, SQL style, dbt-project-evaluator policy | N1–N7, Q1–Q8 |
-| [security.md](security.md) | Credentials, the salt, roles, the AI access path | X1–X10 |
+| [security.md](security.md) | Credentials, the salt, roles, the AI access path, a person in the loop | X1–X11 |
 
 ## Where the standards apply
 
