@@ -44,6 +44,8 @@ Design 04, not written yet. Inputs gathered so far:
 
 ## 5. MCP demo
 
+[Design 05](design/05-mcp-demo.md) (proposed). The Snowflake half comes first: the trial ends around 2026-12-21.
+
 - Snowflake's managed MCP server over Cortex Analyst (design 03, V10), and Genie on Databricks.
 - The MCP server exposes only the AI query tool (02A control ③).
 - Publishing: how others can connect it to their own accounts. Not a public endpoint (security standard X11).
@@ -56,3 +58,7 @@ Design 04, not written yet. Inputs gathered so far:
   - by invitation: time-boxed access to the Genie space through `semantic_readers`;
   - everyone else: the recordings.
 - Before promoting it: confirm the dataset's licence allows redistributing the CSVs.
+
+## Stretch: hosted side-by-side demo
+
+A light public page: a short summary of the dataset, one question box, and Genie's and Cortex's answers side by side. It needs the Snowflake account kept beyond the trial, and an amendment to security standard X11, because a public page answers with no one from the project present (design 05, section 5).
