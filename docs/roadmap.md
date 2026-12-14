@@ -9,7 +9,7 @@ flowchart LR
   p1["1 · Load<br/>dlt → raw"] --> p2["2 · dbt models<br/>staging · marts"]
   p2 --> p3["3 · Semantic layer<br/>Snowflake · Databricks"]
   p3 --> p4["4 · CI and parity"]
-  p3 --> p5["5 · MCP demo"]
+  p3 --> p5["5 · Side-by-side app<br/>Cortex · Genie"]
   p4 --> p6["6 · Showcase<br/>README · trial paths"]
   p5 --> p6
   classDef done fill:#d7f0dd,stroke:#2e7d32
@@ -42,23 +42,21 @@ Design 04, not written yet. Inputs gathered so far:
 - **Governance checks in `checks/`:** the reader check (T9) on both platforms, and the NL check (T10).
 - **Parity (T11):** golden questions as dbt saved queries, a committed answer set, and a `semantic_query()` macro (design 03, S5). Possibly Snowflake verified queries from the same questions (V9).
 
-## 5. MCP demo
+## 5. Ask both platforms (side-by-side app)
 
-[Design 05](design/05-mcp-demo.md) (proposed). The Snowflake half comes first: the trial ends around 2026-12-21.
+[Design 05](design/05-mcp-demo.md) (proposed, revision 2). Needs live Snowflake: the trial ends around 2026-12-21, and the plan is to keep the account.
 
-- Snowflake's managed MCP server over Cortex Analyst (design 03, V10), and Genie on Databricks.
-- The MCP server exposes only the AI query tool (02A control ③).
-- Publishing: how others can connect it to their own accounts. Not a public endpoint (security standard X11).
+- [ ] Shared `platforms/` package, used by the NL check and the app.
+- [ ] A Streamlit app on localhost: one question, Cortex Analyst and Genie side by side (interpretation, SQL, answer), and a verdict on whether they match.
+- [ ] Screenshots and a recording for the README.
+- [ ] Stretch: host it on Streamlit Community Cloud, with its own reader identities, access and spending limits, and an amendment to security standard X11.
+- [ ] Optional: the same analysis through each platform's managed MCP server, to show how an AI client reaches it (design 05, appendix A).
 
 ## 6. Showcase
 
 - **README** for a skimming reader: what it shows, the architecture diagram, and screenshots and recordings (Cortex Analyst, Genie, the reader being refused, CI runs).
 - **Ways to try it:**
   - anyone: clone the repo and run the DuckDB build, with no accounts (a one-command quickstart);
-  - by invitation: time-boxed access to the Genie space through `semantic_readers`;
+  - by invitation: the side-by-side app, hosted (phase 5 stretch), or time-boxed access to the Genie space through `semantic_readers`;
   - everyone else: the recordings.
 - Before promoting it: confirm the dataset's licence allows redistributing the CSVs.
-
-## Stretch: hosted side-by-side demo
-
-A light public page: a short summary of the dataset, one question box, and Genie's and Cortex's answers side by side. It needs the Snowflake account kept beyond the trial, and an amendment to security standard X11, because a public page answers with no one from the project present (design 05, section 5).
