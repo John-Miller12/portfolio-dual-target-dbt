@@ -1,6 +1,6 @@
 # Design 05: Ask both platforms (side-by-side app)
 
-Status: **revision 2, proposed (2026-12-14).** Nothing is built. A1–A8 are for review.
+Status: **revision 3 (2026-12-14). A1–A3, A7 and A8 are approved.** Nothing is built. Revision 3 moves the screen (section 2, A4–A6, V1–V2) to its own child doc, [05a](05a-side-by-side-app.md), which you may also change directly in the Streamlit code.
 
 Revision 2 rewrites the design around your goal. **One question, asked once, is answered by both platforms' AI layers, side by side, with a verdict on whether the answers match.** Revision 1 had Claude call each platform's managed MCP server. That's now an optional learning step (appendix A), because MCP is for an AI client choosing tools, and this app has no AI client in the middle. The file name is kept so links don't break.
 
@@ -42,27 +42,7 @@ Everything the app calls is already proven by the NL check (design 03, step 4e):
 
 ## 2. The screen
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ Retail sales · <n> customers · <n> orders · <first>–<last>   │
-│ Ask about revenue, margin, discounts and returns, by region, │
-│ customer segment, age band, product category or time.        │
-│ Try: [Net revenue by region] [Return rate by category] [...] │
-├──────────────────────────────────────────────────────────────┤
-│ [ Ask a question                                         ] ⏎ │
-├──────────────────────────────┬───────────────────────────────┤
-│ Snowflake · Cortex Analyst   │ Databricks · Genie            │
-│ "Net revenue for each        │ "Sum of net revenue grouped   │
-│  customer region"            │  by region"                   │
-│ ▸ SQL                        │ ▸ SQL                         │
-│ region        net_revenue    │ region        net_revenue     │
-│ Aegean         138,815.29    │ Aegean         138,815.29     │
-│ …              [bar chart]   │ …              [bar chart]    │
-│ 4.2 s                        │ 11.8 s                        │
-├──────────────────────────────┴───────────────────────────────┤
-│ ✓ Same answer: 5 rows match                                  │
-└──────────────────────────────────────────────────────────────┘
-```
+In [design 05a](05a-side-by-side-app.md): the layout, what each side shows (A4), the verdict (A5), and the header (A6).
 
 ## 3. Decisions
 
@@ -71,16 +51,14 @@ Everything the app calls is already proven by the NL check (design 03, step 4e):
 | A1 | **How the app reaches each platform** | **Direct APIs:** Cortex Analyst's REST API on Snowflake, Genie's Conversation API on Databricks. No MCP server. | A person asks once and each platform answers; there's no AI client choosing tools, so MCP would only add a layer. Both APIs already work in the NL check. |
 | A2 | **Framework** | **Streamlit**: one app file, built-in chat input, columns, tables, SQL blocks and charts. | No frontend to build. It's Python and runs with `uv`, the same as the rest of the repo, and Streamlit Community Cloud can host it (A8). |
 | A3 | **Shared code** | **Move the platform clients out of `checks/nl_check.py` into a `platforms/` package** at the repo root: one module per platform (ask, run), plus the comparison (`normalize`). The NL check and the app both import it. The app is `streamlit_app.py` at the repo root, Community Cloud's default file name. | One implementation of "ask a platform", so the app and the NL check can't drift. A check that passes means the app's path works. |
-| A4 | **What each side shows** | The interpretation, the SQL (collapsed), the result as a table, a bar chart when the result is one category column plus one number, and the time taken. If there's no SQL, the clarification text instead. | That's the "how each interprets and responds" you asked for. Nothing shows raw JSON. |
-| A5 | **The verdict** | **Same answer**, **Different answer**, or **Only one answered**, using the NL check's `normalize()`: values only, numbers rounded to four places, column names and order ignored. A difference shows both result sets. | It makes the equivalence the point of the screen instead of leaving it to the reader. |
-| A6 | **The header** | A short summary from one query to the semantic layer when the app starts, cached: customers, orders, and the date range. Plus the NL check's golden questions as buttons. | The numbers can't go stale, and the buttons give a first-time visitor something to try. |
+| A4–A6 | *Moved to [05a](05a-side-by-side-app.md) in revision 3* | | |
 | A7 | **Identities, running locally** | **`SVC_MCP` on Snowflake and `svc_mcp` on Databricks**, the reader identities. Their passphrase and secret are typed in before starting the app, as for the NL check. Both platforms are asked at once, so the slower one sets the wait. | Read-only reach to the semantic layer only (02A controls ② and ③). A person starts the app, so a person is present (X11). |
 | A8 | **Public hosting (stretch)** | **Streamlit Community Cloud**, deployed from this public repo, with credentials in the app's secrets settings. It gets **its own identities**, a Snowflake service user and a Databricks service principal, in the reader role and group only. Access, rate and cost limits are decided in that turn (V3, V4). **This needs an X11 amendment:** a hosted app answers with no one from the project present. | Separate identities can be revoked without touching local runs, and the audit log tells them apart. The X11 change is made deliberately, with limits, not by default. |
 
 ## 4. Turns
 
 1. **Shared code.** Move the platform clients into `platforms/`, and have the NL check import them, with no change in behaviour. Add `streamlit` to the dependencies. You rerun the NL check on both platforms to confirm.
-2. **The app, on localhost.** The layout above, both platforms asked at once, and the verdict. You run it and try the golden questions plus a few of your own.
+2. **The app, on localhost** ([05a](05a-side-by-side-app.md)): the screen, both platforms asked at once, and the verdict. You run it, try the golden questions plus a few of your own, and change the Streamlit code directly where you want.
 3. **Show it.** Screenshots and a short recording for the README (roadmap phase 6).
 4. **Stretch: hosting.** The X11 amendment, the hosted identities, and access and spending limits, then deploy to Community Cloud.
 5. **Optional: MCP** (appendix A).
@@ -89,8 +67,7 @@ Everything the app calls is already proven by the NL check (design 03, step 4e):
 
 | # | What | When | Fallback |
 |---|---|---|---|
-| V1 | Cortex Analyst's reply includes a usable restatement of the question, and Genie's query attachment includes a description | Turn 2 | Show the SQL alone as "how it understood" |
-| V2 | Asking both at once from Streamlit works: both clients run in threads within Streamlit's session model | Turn 2 | Ask one after the other |
+| V1–V2 | *Moved to [05a](05a-side-by-side-app.md)* | | |
 | V3 | Community Cloud can limit an app to invited viewers, or the app can require sign-in (`st.login`), and it installs from `pyproject.toml`/`uv.lock` | Turn 4 | A `requirements.txt` for the app; a simple access code |
 | V4 | What a question costs: Cortex Analyst plus warehouse time on Snowflake (Cortex isn't capped by the resource monitor), Genie within Free Edition's quotas | Turn 2 (measure), turn 4 (limits) | Rate limits per session and per day |
 
