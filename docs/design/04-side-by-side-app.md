@@ -1,8 +1,8 @@
-# Design 05: Ask both platforms (side-by-side app)
+# Design 04: Ask both platforms (side-by-side app)
 
-Status: **revision 3 (2026-12-14). A1–A3, A7 and A8 are approved.** Nothing is built. Revision 3 moves the screen (section 2, A4–A6, V1–V2) to its own child doc, [05a](05a-side-by-side-app.md), which you may also change directly in the Streamlit code.
+Status: **revision 4 (2026-12-15). A1–A3 and A7–A9 are approved.** Nothing is built. Revision 4 makes this phase 4 and this design 04, since it's built before CI (now phase 5, design 05); renames the file from `05-mcp-demo.md`; corrects A3's reasoning and lets the clients take the semantic view's name; adds A9 (a dbt exposure) and section 5 (what CI does with the app). Revision 3 moves the screen (section 2, A4–A6, V1–V2) to its own child doc, [04a](04a-app-screen.md), which you may also change directly in the Streamlit code.
 
-Revision 2 rewrites the design around your goal. **One question, asked once, is answered by both platforms' AI layers, side by side, with a verdict on whether the answers match.** Revision 1 had Claude call each platform's managed MCP server. That's now an optional learning step (appendix A), because MCP is for an AI client choosing tools, and this app has no AI client in the middle. The file name is kept so links don't break.
+Revision 2 rewrites the design around your goal. **One question, asked once, is answered by both platforms' AI layers, side by side, with a verdict on whether the answers match.** Revision 1 had Claude call each platform's managed MCP server. That's now an optional learning step (appendix A), because MCP is for an AI client choosing tools, and this app has no AI client in the middle.
 
 **Goal:** a person types a business question. Cortex Analyst (Snowflake) and Genie (Databricks) each show:
 - how they understood it;
@@ -42,7 +42,7 @@ Everything the app calls is already proven by the NL check (design 03, step 4e):
 
 ## 2. The screen
 
-In [design 05a](05a-side-by-side-app.md): the layout, what each side shows (A4), the verdict (A5), and the header (A6).
+In [design 04a](04a-app-screen.md): the layout, what each side shows (A4), the verdict (A5), and the header (A6).
 
 ## 3. Decisions
 
@@ -50,24 +50,34 @@ In [design 05a](05a-side-by-side-app.md): the layout, what each side shows (A4),
 |---|---|---|---|
 | A1 | **How the app reaches each platform** | **Direct APIs:** Cortex Analyst's REST API on Snowflake, Genie's Conversation API on Databricks. No MCP server. | A person asks once and each platform answers; there's no AI client choosing tools, so MCP would only add a layer. Both APIs already work in the NL check. |
 | A2 | **Framework** | **Streamlit**: one app file, built-in chat input, columns, tables, SQL blocks and charts. | No frontend to build. It's Python and runs with `uv`, the same as the rest of the repo, and Streamlit Community Cloud can host it (A8). |
-| A3 | **Shared code** | **Move the platform clients out of `checks/nl_check.py` into a `platforms/` package** at the repo root: one module per platform (ask, run), plus the comparison (`normalize`). The NL check and the app both import it. The app is `streamlit_app.py` at the repo root, Community Cloud's default file name. | One implementation of "ask a platform", so the app and the NL check can't drift. A check that passes means the app's path works. |
-| A4–A6 | *Moved to [05a](05a-side-by-side-app.md) in revision 3* | | |
+| A3 | **Shared code** | **Move the platform clients out of `checks/nl_check.py` into a `platforms/` package** at the repo root: one module per platform (ask, run), plus the comparison (`normalize`). The NL check and the app both import it. **Each client takes the semantic view's name as a setting**, defaulting to production, so CI can point it at a pull request's schema. The app is `streamlit_app.py` at the repo root, Community Cloud's default file name. | *Reasoning corrected in revision 4.* Sharing the code is what stops the app and the NL check drifting apart, and the app could get that by importing from `checks/nl_check.py`. The move is about which way the dependency points: the app is the product and the NL check tests it, so the check should import the product's code, not the reverse. It's a small refactor. |
+| A4–A6 | *Moved to [04a](04a-app-screen.md) in revision 3* | | |
 | A7 | **Identities, running locally** | **`SVC_MCP` on Snowflake and `svc_mcp` on Databricks**, the reader identities. Their passphrase and secret are typed in before starting the app, as for the NL check. Both platforms are asked at once, so the slower one sets the wait. | Read-only reach to the semantic layer only (02A controls ② and ③). A person starts the app, so a person is present (X11). |
 | A8 | **Public hosting (stretch)** | **Streamlit Community Cloud**, deployed from this public repo, with credentials in the app's secrets settings. It gets **its own identities**, a Snowflake service user and a Databricks service principal, in the reader role and group only. Access, rate and cost limits are decided in that turn (V3, V4). **This needs an X11 amendment:** a hosted app answers with no one from the project present. | Separate identities can be revoked without touching local runs, and the audit log tells them apart. The X11 change is made deliberately, with limits, not by default. |
+| A9 | **The app in dbt's lineage** | **A dbt exposure** (`type: application`) on `semantic.sales`, in `models/semantic/_semantic__exposures.yml`, with the hosted URL once there is one. | The app shows in dbt docs as a consumer of the semantic layer, `dbt build -s +exposure:side_by_side_app` builds everything it depends on, and dbt-project-evaluator's exposure rules cover it. |
 
 ## 4. Turns
 
-1. **Shared code.** Move the platform clients into `platforms/`, and have the NL check import them, with no change in behaviour. Add `streamlit` to the dependencies. You rerun the NL check on both platforms to confirm.
-2. **The app, on localhost** ([05a](05a-side-by-side-app.md)): the screen, both platforms asked at once, and the verdict. You run it, try the golden questions plus a few of your own, and change the Streamlit code directly where you want.
+1. **Shared code.** Move the platform clients into `platforms/`, with the semantic view's name as a setting, and have the NL check import them, with no change in behaviour. Add `streamlit` to the dependencies. You rerun the NL check on both platforms to confirm.
+2. **The app, on localhost** ([04a](04a-app-screen.md)): the screen, both platforms asked at once, the verdict, and the exposure (A9). You run it, try the golden questions plus a few of your own, and change the Streamlit code directly where you want.
 3. **Show it.** Screenshots and a short recording for the README (roadmap phase 6).
 4. **Stretch: hosting.** The X11 amendment, the hosted identities, and access and spending limits, then deploy to Community Cloud.
 5. **Optional: MCP** (appendix A).
 
-## 5. To verify
+## 5. What CI does with the app (input to design 05)
+
+Decided with you on 2026-12-15, kept proportionate to a portfolio project on static data:
+
+- **Every pull request, no credentials:** unit tests for `platforms/` (the comparison, the expected SQL, and reading each API's reply from saved samples), Streamlit's headless `AppTest` with fake clients, and `ruff`. Free, and nothing touches a warehouse.
+- **The NL check is not scheduled.** It runs on demand, and when the semantic definition, `platforms/` or the questions change. On Snowflake it can target a pull request's semantic view (A3); the Genie space is bound to production, so on Databricks it runs after merge.
+- **Deploying:** Community Cloud deploys from `main`. A merge that renames a metric can briefly break the app until the production dbt build finishes; with static data and rare changes, that's accepted rather than adding a deploy branch.
+- **Secrets:** the hosted app's credentials live in Community Cloud's settings, never in GitHub. `.gitignore` already blocks `.streamlit/secrets.toml`.
+
+## 6. To verify
 
 | # | What | When | Fallback |
 |---|---|---|---|
-| V1–V2 | *Moved to [05a](05a-side-by-side-app.md)* | | |
+| V1–V2 | *Moved to [04a](04a-app-screen.md)* | | |
 | V3 | Community Cloud can limit an app to invited viewers, or the app can require sign-in (`st.login`), and it installs from `pyproject.toml`/`uv.lock` | Turn 4 | A `requirements.txt` for the app; a simple access code |
 | V4 | What a question costs: Cortex Analyst plus warehouse time on Snowflake (Cortex isn't capped by the resource monitor), Genie within Free Edition's quotas | Turn 2 (measure), turn 4 (limits) | Rate limits per session and per day |
 
