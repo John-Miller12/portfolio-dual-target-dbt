@@ -1,12 +1,12 @@
 # Design 02: dbt models (and a sketch of the semantic layer)
 
-Status: **revision 13. Phase 2 is complete:** B9 steps 1–4 are done, and 66 checks pass on DuckDB. E1–E11 are decided. Revision 13 (2026-12-04) adds E11: the time spine is renamed `dim_date`. Revision 12 adds E10: descriptions are written to the warehouse as comments. Revision 8 added `return_category` (B4, E9), recorded why the fact uses an inner join (B5), and closed out phase 2. Revision 9 dropped the return-category sort column and stated that `return_reason` is carried alongside the category. Revision 10 dropped `age_band_order` as well. Revision 11 drops `city` in staging (02A G10) and adds `return_category` to the marts diagram, where it had been missed. Phase 3 continues in [design 03](03-semantic-layer.md). Revision 3 follows 02A revision 2: no raw masks, and a scoped admin role. Governance, RBAC and ID masking are in the child doc [02A](02a-governance-rbac.md), and this doc includes their effects on phase 2.
+Status: **revision 14. Phase 2 is complete:** B9 steps 1–4 are done, and 66 checks pass on DuckDB. E1–E11 are decided. Revision 13 (2026-12-04) adds E11: the time spine is renamed `dim_date`. Revision 14 (2026-12-15) renumbers the later phases to the order they're built: phase 4 is the side-by-side app (design 04, first planned as an MCP demo) and phase 5 is CI and parity (design 05). Revision 12 adds E10: descriptions are written to the warehouse as comments. Revision 8 added `return_category` (B4, E9), recorded why the fact uses an inner join (B5), and closed out phase 2. Revision 9 dropped the return-category sort column and stated that `return_reason` is carried alongside the category. Revision 10 dropped `age_band_order` as well. Revision 11 drops `city` in staging (02A G10) and adds `return_category` to the marts diagram, where it had been missed. Phase 3 continues in [design 03](03-semantic-layer.md). Revision 3 follows 02A revision 2: no raw masks, and a scoped admin role. Governance, RBAC and ID masking are in the child doc [02A](02a-governance-rbac.md), and this doc includes their effects on phase 2.
 
 Phases in this doc:
 
-- **Phase 2 (proposed):** a dbt project on DuckDB covering seeds, sources, staging and marts, tested. The marts must also serve phase 3 and phase 4 without being reworked.
+- **Phase 2 (proposed):** a dbt project on DuckDB covering seeds, sources, staging and marts, tested. The marts must also serve phase 3 and phase 5 without being reworked.
 - **Phase 3 (sketch only):** one semantic definition, rendered as a Snowflake semantic view and a Databricks metric view.
-- **Phase 4 (referenced only):** parity tests. They matter here because they define what "correct" means for the marts.
+- **Phase 5 (referenced only):** parity tests. They matter here because they define what "correct" means for the marts.
 
 ---
 
@@ -46,7 +46,7 @@ These are the requirements that would force rework if phase 2 ignored them.
 | R1 | Both platforms want a **star schema** with many-to-one joins. | Marts are a star: one fact at order-line grain, plus dimension tables. **Categories are folded into `dim_products`**, so the joins stay a simple star rather than a snowflake. |
 | R2 | Snowflake needs a **declared primary key** on each joined table. Databricks silently returns wrong numbers if a join isn't truly many-to-one. | Every mart has a **single-column key**, tested `unique` and `not_null`. Every foreign key on the fact is tested with `relationships`. |
 | R3 | Metric expressions have to translate between two SQL dialects, and decimal arithmetic types differ between engines. | **Line amounts are computed once, in the fact table, cast to explicit decimal types.** Semantic-layer metrics then only use `SUM`, `COUNT` and `COUNT(DISTINCT)`, which are trivially portable. |
-| R4 | Parity (phase 4) compares the semantic layer with **plain SQL on the marts**. | The marts are the reference implementation and must run identically on DuckDB, Snowflake and Databricks. |
+| R4 | Parity (phase 5) compares the semantic layer with **plain SQL on the marts**. | The marts are the reference implementation and must run identically on DuckDB, Snowflake and Databricks. |
 | R5 | MetricFlow **requires a time spine** for time-based metrics. | Phase 2 builds `dim_date`, which doubles as a date dimension. |
 | R6 | Names in the semantic layer are what business users and Claude see. | Mart column names are the business names (`customer_segment`, `category_name`, `net_amount`), so the semantic layer doesn't need renames. |
 | R7 | Timestamps differ by platform. Databricks `TIMESTAMP` carries a time zone. Snowflake's default is `TIMESTAMP_NTZ`. | One dispatched macro, `type_timestamp_ntz()`, used wherever a timestamp is built. |
@@ -252,7 +252,7 @@ The fact table keeps order-level attributes on each line (`order_id`, `order_dat
 | `margin_amount` | `net_amount - cost_amount` (can be negative) | `decimal(18,2)` |
 | `returned_net_amount` | `net_amount` if returned, else `0` | `decimal(18,2)` |
 
-**The rounding rule matters on this data.** 7,127 lines need rounding, and **630 fall exactly on a half cent**, so a banker's-rounding engine would give different totals. The rule is half away from zero, which is the same as half-up because discounts are never negative. DuckDB `round()` on decimals does this (checked: 2.345 → 2.35). Snowflake's `ROUND` defaults to `HALF_AWAY_FROM_ZERO`, and Databricks' `round` is `HALF_UP`. `round()` is applied to decimal inputs only, never floats. Phase 4 parity tests confirm the totals match.
+**The rounding rule matters on this data.** 7,127 lines need rounding, and **630 fall exactly on a half cent**, so a banker's-rounding engine would give different totals. The rule is half away from zero, which is the same as half-up because discounts are never negative. DuckDB `round()` on decimals does this (checked: 2.345 → 2.35). Snowflake's `ROUND` defaults to `HALF_AWAY_FROM_ZERO`, and Databricks' `round` is `HALF_UP`. `round()` is applied to decimal inputs only, never floats. Phase 5 parity tests confirm the totals match.
 
 ### B6. Tests
 
