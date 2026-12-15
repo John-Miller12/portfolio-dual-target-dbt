@@ -19,7 +19,7 @@ flowchart LR
   raw --> stg["staging<br/>M1–M4 · T1–T3 T5"]
   stg --> marts["marts<br/>M1–M4 · T1–T6"]
   marts --> sem["semantic<br/>M5 M6 · T8"]
-  sem --> ai["AI query layer · MCP<br/>T9 T10"]
+  sem --> ai["AI query layer · app<br/>T9 T10"]
   marts -.-> par{{"parity across<br/>platforms · T11"}}
   sem -.-> par
 ```
@@ -32,7 +32,7 @@ Each rule names one of these, and the stage it moves to when that's planned.
 |---|---|
 | **Build** | `dbt build` (or the load) fails when the rule is broken. Already in place. |
 | **Review** | Checked by reading the change. Not automated yet. |
-| **CI (phase 4)** | Planned: checked automatically on every pull request, in phase 4 (design 04), by dbt-project-evaluator or a small manifest script. |
+| **CI (phase 5)** | Planned: checked automatically on every pull request, in phase 5 (design 05), by dbt-project-evaluator or a small manifest script. |
 
 A rule enforced by **Review** today should name how it becomes automatic, or say why it stays manual.
 
