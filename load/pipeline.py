@@ -111,7 +111,7 @@ def main() -> None:
     elif target == "snowflake":
         # You, as LOADER, through the same browser sign-in and env vars as
         # dbt (02A sections 5-6). No secret is stored. CI's key-pair loader
-        # comes in phase 4.
+        # comes in phase 5.
         destination = dlt.destinations.snowflake(
             credentials={
                 "host": os.environ["SNOWFLAKE_ACCOUNT"],

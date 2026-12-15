@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**One dbt source, two warehouses.** dlt loads a public Kaggle retail dataset (hyerdrac/retail-data) into `raw`. One dbt project builds the same staging, marts and semantic layer on Snowflake and Databricks, with DuckDB for local development. The project also has parity checks, and an MCP demo where Claude queries the semantic layer through each platform's AI query tool.
+**One dbt source, two warehouses.** dlt loads a public Kaggle retail dataset (hyerdrac/retail-data) into `raw`. One dbt project builds the same staging, marts and semantic layer on Snowflake and Databricks, with DuckDB for local development. The project also has parity checks, and a side-by-side app that asks Snowflake's and Databricks' AI query tools the same question and compares the answers.
 
 This is a public portfolio repo. Everything in it is published.
 
@@ -36,6 +36,19 @@ Warehouse settings (account, user, hosts, key path) are in the repo-root `.env`,
 - **Standards are rules.** Follow `docs/standards/`, and cite rule IDs in reviews. A change to a standard goes in its own commit, with the reason.
 - **Branches:** one per phase, off an up-to-date `main`; never stack branches. Commit and push only when asked.
 - **Check before claiming.** Before saying the repo meets something, read the code, or run it on DuckDB.
+
+## Working notes
+
+Things learned in this repo that save time:
+
+- **Keep it proportionate.** Static data, a portfolio project, little future development: prefer the simplest option that works. No scheduled jobs or extra deploy branches unless asked.
+- **Numbers mean build order.** Phases and design docs are numbered in the order they're built; renumber rather than build out of order.
+- **The shell is macOS bash 3.2.** Don't nest a heredoc inside `$(...)`. For anything longer than a line of Python, write a script to the session scratchpad and run that.
+- **Check `.env` without reading it:** a script that reports each variable's format (set, UUID, quotes), never its value.
+- **Check warehouse Jinja offline:** render the macro with plain `jinja2` and stub `target`, `log`, `run_query` and `exceptions`. `dbt compile` with a warehouse target connects, so it's off limits.
+- **Confirm adapter behaviour in the installed source** (`.venv/lib/python3.11/site-packages/`) before relying on docs: dbt-databricks, dlt and the Databricks SDK have each differed from what the docs implied.
+- **Compare warehouse results with DuckDB.** When the user pastes warehouse output, check the same figures against `.local/dev.duckdb` (read-only).
+- **Unity Catalog group changes take a few minutes** to reach a service principal; retry before debugging grants.
 
 ## Security
 

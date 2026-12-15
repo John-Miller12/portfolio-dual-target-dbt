@@ -3,12 +3,12 @@ check its answers against a direct semantic query (design 03, "NL check").
 
     uv run --env-file .env python checks/nl_check.py snowflake|databricks [--only ID] [--show-sql]
 
-A stub, to be revisited in phase 4, where the questions become the golden
+A stub, to be revisited in phase 5, where the questions become the golden
 questions and the answers are compared with the golden answers seed, so the
 two platforms are compared through one shared answer set.
 
 Snowflake: Cortex Analyst, called as SVC_MCP (role READER) with its key pair,
-the same identity the MCP server will use. Uses the snowflake_reader env vars.
+the same identity the side-by-side app uses. Uses the snowflake_reader env vars.
 Databricks: Genie, through its Conversation API, as svc_mcp (semantic_readers)
 with an OAuth secret typed in per session (02A section 5, security standard
 X11). Each connection requests only the scope it needs: read-only SQL for

@@ -1,5 +1,5 @@
 # English questions for the platforms' AI query layers (design 03, "NL check").
-# A stub, to be revisited in phase 4: these move into the golden questions
+# A stub, to be revisited in phase 5: these move into the golden questions
 # (dbt saved queries, H9), and `expected` gives way to the golden answers seed.
 #
 # expected: the same question as a direct semantic query. Field names are

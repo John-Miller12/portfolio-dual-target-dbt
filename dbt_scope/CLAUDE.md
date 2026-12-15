@@ -39,7 +39,7 @@ The repo-root load (`uv run python load/pipeline.py duckdb`) must have run first
 
 ## Gotchas
 
-- **Schema names are used exactly as written** (`generate_schema_name`), so every target writes to `raw`, `staging`, `marts` and `semantic`. Design 04 will add per-PR prefixes for CI. Until then, a CI run would overwrite prod.
+- **Schema names are used exactly as written** (`generate_schema_name`), so every target writes to `raw`, `staging`, `marts` and `semantic`. Design 05 will add per-PR prefixes for CI. Until then, a CI run would overwrite prod.
 - **`persist_docs`** writes the YAML descriptions as warehouse comments. It's set per folder in `dbt_project.yml`, so a new folder needs it too (M4).
 - **On Databricks the creator owns what it builds,** so a project-wide post-hook (`hand_to_transformers()`) gives every model and seed to the `transformers` group. A new folder or resource type inherits it; don't override `+post-hook` without keeping it (02A section 5, V15).
 - **`dbt.date_spine`'s `end_date` is exclusive.** `dim_date` ends at `2027-01-01` to cover 2026-12-31.
