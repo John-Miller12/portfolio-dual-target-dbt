@@ -1,6 +1,6 @@
-# Design 05a: The side-by-side app (screen)
+# Design 04a: The side-by-side app (screen)
 
-Status: **revision 1, proposed (2026-12-14).** A child of [design 05](05-mcp-demo.md), which covers how the app reaches each platform (A1), the framework (A2), the shared `platforms/` code (A3), identities (A7) and hosting (A8). This doc covers what a person sees. A4–A6 and V1–V2 moved here from design 05 revision 2, with their IDs unchanged.
+Status: **revision 2, proposed (2026-12-15).** Revision 2 renumbers this doc from 05a to 04a, following design 04 revision 4. A child of [design 04](04-side-by-side-app.md), which covers how the app reaches each platform (A1), the framework (A2), the shared `platforms/` code (A3), identities (A7) and hosting (A8). This doc covers what a person sees. A4–A6 and V1–V2 moved here from design 04 revision 2, with their IDs unchanged.
 
 You can change the Streamlit code (`streamlit_app.py`) directly. When a change alters a decision here, revise this doc in its own commit, as with any design doc.
 
