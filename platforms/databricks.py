@@ -21,6 +21,7 @@ from platforms.base import Answer, Platform
 
 class Databricks(Platform):
     name = "Databricks · Genie"
+    dialect = "databricks"
     SQL_SCOPES = ["sql:read:restricted-query"]  # the reader's read-only scope (02A revision 16)
 
     def __init__(self, view: str | None = None) -> None:
@@ -57,10 +58,10 @@ class Databricks(Platform):
         group_by = " group by all" if dims else ""
         return f"select {', '.join(dims + measures)} from {self.view}{group_by}"
 
-    def run(self, sql: str) -> list[tuple]:
+    def query(self, sql: str) -> tuple[list[str], list[tuple]]:
         with self.conn.cursor() as cursor:
             cursor.execute(sql)
-            return [tuple(row) for row in cursor.fetchall()]
+            return [d[0] for d in cursor.description], [tuple(row) for row in cursor.fetchall()]
 
 
 def parse_reply(message: GenieMessage) -> Answer:

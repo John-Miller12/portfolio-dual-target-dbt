@@ -23,6 +23,7 @@ from platforms.base import Answer, Platform
 
 class Snowflake(Platform):
     name = "Snowflake · Cortex Analyst"
+    dialect = "snowflake"
     user = "SVC_MCP"
 
     def __init__(self, view: str | None = None) -> None:
@@ -84,9 +85,10 @@ class Snowflake(Platform):
             clauses.append("dimensions " + ", ".join(spec["dimensions"]))
         return f"select * from semantic_view({self.view} {' '.join(clauses)})"
 
-    def run(self, sql: str) -> list[tuple]:
+    def query(self, sql: str) -> tuple[list[str], list[tuple]]:
         with self.conn.cursor() as cursor:
-            return cursor.execute(sql).fetchall()
+            cursor.execute(sql)
+            return [d[0] for d in cursor.description], cursor.fetchall()
 
 
 def parse_reply(content: list[dict]) -> Answer:

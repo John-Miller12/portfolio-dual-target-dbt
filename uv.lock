@@ -1523,6 +1523,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "pyyaml" },
     { name = "requests" },
+    { name = "sqlglot" },
     { name = "streamlit" },
 ]
 
@@ -1538,6 +1539,7 @@ requires-dist = [
     { name = "pyjwt", specifier = ">=2.10" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "requests", specifier = ">=2.32" },
+    { name = "sqlglot", specifier = ">=30" },
     { name = "streamlit", specifier = ">=1.40" },
 ]
 
