@@ -1,48 +1,82 @@
 # Design 04a: The side-by-side app (screen)
 
-Status: **revision 3, proposed (2026-12-16).** Revision 2 renumbers this doc from 05a to 04a, following design 04 revision 4. Revision 3 records V1 as resolved, from the NL check run after turn 1, and a finding for the verdict (A5). A child of [design 04](04-side-by-side-app.md), which covers how the app reaches each platform (A1), the framework (A2), the shared `platforms/` code (A3), identities (A7) and hosting (A8). This doc covers what a person sees. A4–A6 and V1–V2 moved here from design 04 revision 2, with their IDs unchanged.
+Status: **revision 4 (2026-12-16).** Revision 4 builds the screen to your shape: it states the purpose as parity, puts a chat-style box near the top, builds the page downward as the work progresses, shows live progress for both platforms at once, and shows nothing more until the verdict is ready. A4–A6 are revised and A10–A13 added. Revision 3 recorded V1 and a finding for the verdict; revision 2 renumbered this doc from 05a to 04a.
 
-You can change the Streamlit code (`streamlit_app.py`) directly. When a change alters a decision here, revise this doc in its own commit, as with any design doc.
+A child of [design 04](04-side-by-side-app.md), which covers how the app reaches each platform (A1), the framework (A2), the shared `platforms/` code (A3), identities (A7), hosting (A8) and the dbt exposure (A9). This doc covers what a person sees. You can change the Streamlit code (`streamlit_app.py`) directly; when a change alters a decision here, revise this doc in its own commit.
 
-**Goal:** a person types a business question, and sees how Cortex Analyst (Snowflake) and Genie (Databricks) each understood it, the SQL each wrote, each answer, and whether the answers match.
+**Purpose, as the app states it:** compare Genie and Cortex Analyst for parity. The same question goes to both, over the same semantic layer built once in dbt, and the app shows whether they agree, and where they don't, why. The aim is the most parity possible; each mismatch points to something to tune (descriptions, synonyms, AI instructions).
 
-## 1. The screen
+## 1. How the page builds
+
+The page grows downward as each step completes, in one Streamlit run.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Person
+  participant UI as Page
+  participant S as Snowflake worker
+  participant D as Databricks worker
+  P->>UI: type a question, or click a suggestion (it fills the box)
+  UI->>UI: show two mirrored step lists, all waiting
+  par both platforms at once
+    UI->>S: sign in · ask Cortex Analyst · run its SQL
+  and
+    UI->>D: sign in · ask Genie · run its SQL
+  end
+  S-->>UI: each step's status, as it changes
+  D-->>UI: each step's status, as it changes
+  UI->>UI: compare: rows by value, queries clause by clause
+  UI->>P: Match / Mismatch, then the two answers side by side
+```
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ Retail sales · <n> customers · <n> orders · <first>–<last>   │
-│ Ask about revenue, margin, discounts and returns, by region, │
-│ customer segment, age band, product category or time.        │
-│ Try: [Net revenue by region] [Return rate by category] [...] │
-├──────────────────────────────────────────────────────────────┤
-│ [ Ask a question                                         ] ⏎ │
-├──────────────────────────────┬───────────────────────────────┤
-│ Snowflake · Cortex Analyst   │ Databricks · Genie            │
-│ "Net revenue for each        │ "Sum of net revenue grouped   │
-│  customer region"            │  by region"                   │
-│ ▸ SQL                        │ ▸ SQL                         │
-│ region        net_revenue    │ region        net_revenue     │
-│ Aegean         138,815.29    │ Aegean         138,815.29     │
-│ …              [bar chart]   │ …              [bar chart]    │
-│ 4.2 s                        │ 11.8 s                        │
-├──────────────────────────────┴───────────────────────────────┤
-│ ✓ Same answer: 5 rows match                                  │
-└──────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│ Cortex Analyst vs Genie                                           │
+│ Ask one question; both platforms answer from the same semantic    │
+│ layer, and the app checks whether they agree.                     │
+│ ┌───────────────────────────────────────────────────────────┐     │
+│ │ What was net revenue by customer region?               ↑  │     │
+│ └───────────────────────────────────────────────────────────┘     │
+│ Try: [Net revenue by region] [Return rate by category] [...]      │
+├─────────────────────────────────┬─────────────────────────────────┤
+│ Snowflake · Cortex Analyst      │ Databricks · Genie              │
+│ ● Sign in as SVC_MCP      0.9 s │ ● Sign in as svc_mcp      1.1 s │
+│ ● Ask Cortex Analyst      3.8 s │ ◌ Ask Genie (spinning)          │
+│ ◌ Run its SQL (spinning)        │ ○ Run its SQL                   │
+│                 ○ Compare the answers                             │
+├───────────────────────────────────────────────────────────────────┤
+│ ✗ Mismatch                                                        │
+│ Only difference: Cortex includes the empty (NULL) group, which    │
+│ Genie leaves out.                                                 │
+├─────────────────────────────────┬─────────────────────────────────┤
+│ "Units returned by return       │ "You want units returned for    │
+│  category, all time"            │  each return category"          │
+│ [bar chart]                     │ [bar chart]                     │
+│ [table]                         │ [table]                         │
+│ Grouped by  return_category     │ Grouped by  return_category     │
+│ Measures    units_returned      │ Measures    units_returned      │
+│ Filters     none                │ Filters  ▓return_category IS    │
+│                                 │           NOT NULL▓  only here  │
+│ ▸ SQL                           │ ▸ SQL                           │
+└─────────────────────────────────┴─────────────────────────────────┘
 ```
 
 ## 2. Decisions
 
 | # | Decision | Proposal | Why |
 |---|---|---|---|
-| A4 | **What each side shows** | The interpretation, the SQL (collapsed), the result as a table, a bar chart when the result is one category column plus one number, and the time taken. If there's no SQL, the clarification text instead. | That's "how each interprets and responds". Nothing shows raw JSON. |
-| A5 | **The verdict** | **Same answer**, **Different answer**, or **Only one answered**, using the NL check's `normalize()`: values only, numbers rounded to four places, column names and order ignored. A difference shows both result sets. | It makes the equivalence the point of the screen instead of leaving it to the reader. |
-| A6 | **The header** | A short summary from one query to the semantic layer when the app starts, cached: customers, orders, and the date range. Plus the NL check's golden questions as buttons. | The numbers can't go stale, and the buttons give a first-time visitor something to try. |
-
-**A finding for the verdict (A5), from the same run.** Genie adds `WHERE <dimension> IS NOT NULL` and an `ORDER BY` on its own; Cortex Analyst doesn't. The order doesn't matter (the comparison sorts), and on these three questions no group is NULL, so the answers match. But a dimension with NULL groups, such as `return_category` on lines that weren't returned, would give **Different answer** although both are reasonable (design 03, P4). Turn 2 decides how the screen explains that: for example, "Different: Genie left out the empty group" when the only difference is a NULL group.
+| A4 | **What each side shows** *(revised in revision 4)* | Mirrored on both sides: how it understood the question (Cortex's "This is our interpretation…" prefix stripped), a chart when the result's shape allows (A12), the result table, the query broken into clauses with differences highlighted (A11), the SQL (collapsed), and the time taken. If there's no SQL, the clarification text instead; if a step failed, the error. Column names are shown in lower case on both sides. | That's "how each interprets and responds", in the same order on both sides so the eye can move across. Nothing shows raw JSON. |
+| A5 | **The verdict** *(revised in revision 4)* | Shown **only after both answers are in and compared**. A bold **Match** or **Mismatch**, then one line saying why: the same rows; *only difference: one side includes the empty (NULL) group*; *k of n rows differ*; *different columns*; or *only one answered*. **No answer** when neither answered. Rows are compared by value with `normalize()` (names and order ignored, numbers to four places); differing rows are listed under the two answers. | It makes parity the point of the screen. The NULL-group line explains the commonest benign mismatch (Genie filters out NULL groups on its own; revision 3's finding). |
+| A6 | **The header** *(revised in revision 4)* | A title, a two-line purpose statement (parity), and one line on the data. **No query at start-up:** signing in happens on the first question and shows as a step. A chat-style box, inline near the top; whatever was asked last stays in it, whether typed or picked from a suggestion, so it can be edited and sent again. **Suggestions as buttons:** the three golden questions, plus three that probe common differences: NULL groups (units returned by return category), sorting and limits (top 3 categories by gross margin), and time grains (net revenue by month in 2025). | A start-up query would sign in before anyone asks anything, for a few numbers of decoration. Keeping the question in the box makes re-running it one key away, which also shows how stable each AI's answer is. |
+| A10 | **Progress** | As soon as a question is sent, two mirrored step lists appear, one per platform: *sign in* (naming the identity), *ask* (Cortex Analyst or Genie), *run its SQL*, then a shared *compare the answers*. Each step's dot is grey while waiting, spins while running, turns green with a tick and its time when done, red with a cross if it fails, and dashed if skipped. **Both platforms work at the same time** (one thread each); the page updates as each step changes. | The slow part is the AI layers (Genie often takes 10–20 s). Watching both progress at once shows they're asked the same question at the same moment, and which one is slower. |
+| A11 | **Clause comparison** | Each SQL is parsed with `sqlglot` in its own dialect (it reads Snowflake's `SEMANTIC_VIEW(…)` and Genie's `MEASURE()` queries) and reduced to the same clauses: grouped by, measures, filters, sort, limit. Identifiers are unqualified and lower-cased so the two compare. An item present on only one side is highlighted on that side. If a query can't be parsed, the SQL is shown alone. | It turns "the SQL looks different" into what actually differs, like Genie's added `IS NOT NULL`, and the clause names mean the same on both platforms even though the syntax doesn't. |
+| A12 | **Charts** | Chosen from the result's shape, the same rule on both sides: one number → a big number; one category and numbers → a bar chart; one date and numbers → a line chart; two categories and one number → a bar chart coloured by the second; otherwise no chart. Over 40 categories → no chart. Streamlit's built-in charts. | Feasible with no extra dependency, and two charts side by side show parity, or the lack of it, faster than two tables. |
+| A13 | **One comparison at a time** | A new question replaces the previous comparison; the page doesn't keep a history. | Simplest to read, and each comparison has the whole width. A history could be added later if comparing several questions at once matters. |
 
 ## 3. To verify
 
 | # | What | Fallback |
 |---|---|---|
 | ~~V1~~ *(resolved 2026-12-16)* | Both replies include a usable interpretation. Cortex Analyst restates the question, prefixed "This is our interpretation of your question:", which the app strips ("What is the total gross margin over the entire available time period?"). Genie describes its query ("You want to see the total gross margin across all sales."). | Show the SQL alone as "how it understood" |
-| V2 | Asking both at once from Streamlit works: both clients run in threads within Streamlit's session model | Ask one after the other |
+| V2 | Asking both at once from Streamlit works: both clients run in threads within Streamlit's session model. Checked offline with Streamlit's `AppTest` and fake clients; confirmed live in your first run. | Ask one after the other |
