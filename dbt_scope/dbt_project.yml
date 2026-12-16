@@ -28,6 +28,10 @@ models:
       +copy_grants: true   # READER keeps SELECT across the replace (Snowflake)
       +post-hook: "{{ grant_reader() }}"   # and gets it on first build (02A section 6)
 
+exposures:
+  retail:
+    +enabled: "{{ target.type in ['snowflake', 'databricks'] }}"   # the app reads semantic.sales (design 04, A9)
+
 seeds:
   retail:
     +post-hook: "{{ hand_to_transformers() }}"

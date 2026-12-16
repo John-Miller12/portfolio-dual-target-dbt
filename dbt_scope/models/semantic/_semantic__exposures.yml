@@ -1,0 +1,20 @@
+version: 2
+
+# The side-by-side app as a consumer of the semantic layer (design 04, A9).
+# Enabled only where semantic.sales is built (dbt_project.yml).
+#   dbt build -s +exposure:side_by_side_app   builds everything the app reads
+
+exposures:
+  - name: side_by_side_app
+    label: Same Question… Same Answer?
+    type: application
+    maturity: medium
+    description: >
+      A Streamlit app (streamlit_app.py) that asks Cortex Analyst (Snowflake) and Genie
+      (Databricks) the same question in plain English, runs the SQL each generates as the
+      reader identity, and shows whether the answers match: natural-language parity across
+      both platforms over this one semantic layer (design 04 and 04a).
+    depends_on:
+      - ref('sales')
+    owner:
+      name: Project maintainer
