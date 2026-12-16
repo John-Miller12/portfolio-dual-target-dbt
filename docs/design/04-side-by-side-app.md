@@ -1,6 +1,6 @@
 # Design 04: Ask both platforms (side-by-side app)
 
-Status: **revision 5 (2026-12-16). A1–A3 and A7–A9 are approved. Turn 1 is done.** Revision 4 makes this phase 4 and this design 04, since it's built before CI (now phase 5, design 05); renames the file from `05-mcp-demo.md`; corrects A3's reasoning and lets the clients take the semantic view's name; adds A9 (a dbt exposure) and section 5 (what CI does with the app). Revision 3 moves the screen (section 2, A4–A6, V1–V2) to its own child doc, [04a](04a-app-screen.md), which you may also change directly in the Streamlit code.
+Status: **revision 6 (2026-12-16). A1–A3 and A7–A9 are approved. Turns 1 and 2 are done.** Revision 4 makes this phase 4 and this design 04, since it's built before CI (now phase 5, design 05); renames the file from `05-mcp-demo.md`; corrects A3's reasoning and lets the clients take the semantic view's name; adds A9 (a dbt exposure) and section 5 (what CI does with the app). Revision 3 moves the screen (section 2, A4–A6, V1–V2) to its own child doc, [04a](04a-app-screen.md), which you may also change directly in the Streamlit code.
 
 Revision 2 rewrites the design around your goal. **One question, asked once, is answered by both platforms' AI layers, side by side, with a verdict on whether the answers match.** Revision 1 had Claude call each platform's managed MCP server. That's now an optional learning step (appendix A), because MCP is for an AI client choosing tools, and this app has no AI client in the middle.
 
@@ -60,7 +60,8 @@ In [design 04a](04a-app-screen.md): the layout, what each side shows (A4), the v
 
 1. ✅ **Shared code (done 2026-12-16).** Move the platform clients into `platforms/`, with the semantic view's name as a setting, and have the NL check import them, with no change in behaviour. Add `streamlit` to the dependencies. You rerun the NL check on both platforms to confirm.
    - *As built:* `ask()` returns an `Answer` (the SQL, the interpretation, any other text), so the app gets the interpretation without another change. The NL check keeps its command through one `sys.path` line. Both platforms pass all three questions.
-2. **The app, on localhost** ([04a](04a-app-screen.md)): the screen, both platforms asked at once, the verdict, and the exposure (A9). You run it, try the golden questions plus a few of your own, and change the Streamlit code directly where you want.
+2. ✅ **The app, on localhost (done 2026-12-16)** ([04a](04a-app-screen.md)): the screen, both platforms asked at once, the verdict, and the exposure (A9).
+   - *As built:* `streamlit_app.py`, titled *Same Question… Same Answer?*; `platforms/` gained column names (`query()`), clause parsing with `sqlglot` and the verdict. Tested headless with fake clients, then run live on both platforms. The exposure `side_by_side_app` is enabled only where `semantic.sales` is built. You run it, try the golden questions plus a few of your own, and change the Streamlit code directly where you want.
 3. **Show it.** Screenshots and a short recording for the README (roadmap phase 6).
 4. **Stretch: hosting.** The X11 amendment, the hosted identities, and access and spending limits, then deploy to Community Cloud.
 5. **Optional: MCP** (appendix A).
