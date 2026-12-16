@@ -35,7 +35,7 @@ flowchart LR
 
 [Design 04](design/04-side-by-side-app.md) (revision 4) and [04a](design/04a-app-screen.md) (the screen). Needs live Snowflake: the trial ends around 2026-12-21, and the plan is to keep the account.
 
-- [ ] Shared `platforms/` package, used by the NL check and the app; the semantic view's name is a setting.
+- [x] Shared `platforms/` package, used by the NL check and the app; the semantic view's name is a setting.
 - [ ] A Streamlit app on localhost: one question, Cortex Analyst and Genie side by side (interpretation, SQL, answer), a verdict on whether they match, and a dbt exposure for the app.
 - [ ] Screenshots and a recording for the README.
 - [ ] Stretch: host it on Streamlit Community Cloud, with its own reader identities, access and spending limits, and an amendment to security standard X11.
