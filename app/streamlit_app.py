@@ -6,7 +6,11 @@ check (security standard X11):
 
     read -s DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE && export DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE
     read -s DBT_ENV_SECRET_DATABRICKS_MCP_CLIENT_SECRET && export DBT_ENV_SECRET_DATABRICKS_MCP_CLIENT_SECRET
-    uv run --env-file .env streamlit run streamlit_app.py
+    uv run --env-file .env streamlit run app/streamlit_app.py
+
+On Streamlit Community Cloud the same settings come from the app's secrets
+(root-level keys become environment variables), with the Snowflake key as
+text in SNOWFLAKE_MCP_PRIVATE_KEY (design 04, A8; security standard X11).
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
+import sys
 from decimal import Decimal
 from pathlib import Path
 
@@ -25,8 +30,11 @@ import streamlit as st
 import yaml
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-import platforms
-from platforms.compare import CLAUSES, QueryShape, Verdict, verdict
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # platforms/ lives at the repo root (design 04, A3)
+
+import platforms  # noqa: E402
+from platforms.compare import CLAUSES, QueryShape, Verdict, verdict  # noqa: E402
 
 SIDES = {
     "snowflake": {"platform": "Snowflake", "ai": "Cortex Analyst", "identity": "SVC_MCP"},
@@ -370,7 +378,7 @@ def render_steps(result: Comparison) -> None:
 
 # --- About the data (04a, A14) -------------------------------------------------
 
-DEFINITION = Path(__file__).parent / "dbt_scope" / "models" / "marts" / "_marts__models.yml"
+DEFINITION = ROOT / "dbt_scope" / "models" / "marts" / "_marts__models.yml"
 
 
 def _text(value) -> str:

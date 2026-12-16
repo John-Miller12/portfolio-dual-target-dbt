@@ -5,6 +5,11 @@ SVC_MCP signs in with its key pair; the passphrase is typed in per session
 snowflake_reader env vars: SNOWFLAKE_ACCOUNT, SNOWFLAKE_MCP_PRIVATE_KEY_PATH,
 DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE, and optionally
 SNOWFLAKE_WAREHOUSE and SNOWFLAKE_DATABASE.
+
+Where there's no key file (the hosted app, design 04 A8), the key's PEM text
+can be given in SNOWFLAKE_MCP_PRIVATE_KEY instead; it wins over the path. The
+passphrase is optional for an unencrypted key. SNOWFLAKE_READER_USER names a
+different reader user (default SVC_MCP).
 """
 
 import base64
@@ -24,22 +29,26 @@ from platforms.base import Answer, Platform
 class Snowflake(Platform):
     name = "Snowflake · Cortex Analyst"
     dialect = "snowflake"
-    user = "SVC_MCP"
-
     def __init__(self, view: str | None = None) -> None:
+        self.user = os.environ.get("SNOWFLAKE_READER_USER", "SVC_MCP").upper()
         self.account = os.environ["SNOWFLAKE_ACCOUNT"].upper()
         database = os.environ.get("SNOWFLAKE_DATABASE", "RETAIL")
         self.view = view or f"{database}.SEMANTIC.SALES"
-        key_path = os.environ["SNOWFLAKE_MCP_PRIVATE_KEY_PATH"]
-        passphrase = os.environ["DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE"]
+        pem = os.environ.get("SNOWFLAKE_MCP_PRIVATE_KEY")
+        if pem:
+            pem_bytes = pem.encode()
+        else:
+            pem_bytes = Path(os.environ["SNOWFLAKE_MCP_PRIVATE_KEY_PATH"]).read_bytes()
+        passphrase = os.environ.get("DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE")
         self.key = serialization.load_pem_private_key(
-            Path(key_path).read_bytes(), password=passphrase.encode()
+            pem_bytes, password=passphrase.encode() if passphrase else None
         )
         self.conn = snowflake.connector.connect(
             account=self.account,
             user=self.user,
-            private_key_file=key_path,
-            private_key_file_pwd=passphrase,
+            private_key=self.key.private_bytes(
+                serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            ),
             role="READER",
             warehouse=os.environ.get("SNOWFLAKE_WAREHOUSE", "RETAIL_WH"),
             database=database,
