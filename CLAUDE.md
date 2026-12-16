@@ -10,6 +10,7 @@ This is a public portfolio repo. Everything in it is published.
 |---|---|
 | `load/` | dlt pipeline and its table contract (design 01) |
 | `dbt_scope/` | the dbt project; it has its own [CLAUDE.md](dbt_scope/CLAUDE.md) |
+| `platforms/` | each platform's AI query layer as the reader (ask, run, compare), shared by the app and the NL check (design 04, A3) |
 | `checks/` | checks outside dbt, such as the NL check (testing standard T9–T11) |
 | `admin/` | one-time scripts run by a person in a warehouse UI (02A section 5) |
 | `docs/design/` | one design doc per phase, with numbered decisions |
