@@ -40,6 +40,10 @@ class Snowflake(Platform):
         else:
             pem_bytes = Path(os.environ["SNOWFLAKE_MCP_PRIVATE_KEY_PATH"]).read_bytes()
         passphrase = os.environ.get("DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE")
+        if passphrase is None and b"ENCRYPTED" in pem_bytes:
+            # An encrypted key needs its passphrase: name the missing setting,
+            # as any other missing one is named.
+            raise KeyError("DBT_ENV_SECRET_SNOWFLAKE_MCP_KEY_PASSPHRASE")
         self.key = serialization.load_pem_private_key(
             pem_bytes, password=passphrase.encode() if passphrase else None
         )
