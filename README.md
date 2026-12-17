@@ -4,6 +4,10 @@
 
 Ask *"What was net revenue by customer region?"* once: Snowflake's **Cortex Analyst** and Databricks' **Genie** both answer from business definitions written once in dbt, and the app shows whether they agree, and where they don't, why.
 
+**[Try the live app →](https://john-m-portfolio-dual-target-dbt.streamlit.app/)**
+
+![Match: Cortex Analyst and Genie both return net revenue for the same five customer regions, with matching bar charts](docs/images/match.png)
+
 ## What this shows
 
 - **One codebase, two platforms.** The same dbt models build on Snowflake and Databricks, with DuckDB for local development. Platform differences live in a handful of dispatched macros, not in the models.
@@ -37,7 +41,11 @@ Type a question, or pick a suggested one, and the page builds downward as the wo
 - for each platform: how it understood the question, a chart, the result table, the query's clauses (grouped by, measures, filters, sort, limit) with anything only one side added highlighted, and the SQL;
 - the rows that differ, when they do.
 
-It runs locally or on Streamlit Community Cloud, under its own read-only identities. Design: [04](docs/design/04-side-by-side-app.md), [04a](docs/design/04a-app-screen.md).
+![Mismatch: asked an open question about gender segments, Cortex Analyst returns 11 columns and Genie 16, and Genie also leaves out customers whose gender isn't recorded](docs/images/mismatch.png)
+
+*An open question shows where they diverge: asked how the data segments by gender, Cortex Analyst returned 11 columns, Genie 16, and Genie quietly left out customers whose gender isn't recorded. The live progress for both platforms is above the verdict.*
+
+It runs [live on Streamlit Community Cloud](https://john-m-portfolio-dual-target-dbt.streamlit.app/), or locally, under its own read-only identities. Design: [04](docs/design/04-side-by-side-app.md), [04a](docs/design/04a-app-screen.md).
 
 ## Try it locally (no accounts needed)
 
