@@ -22,7 +22,10 @@ from platforms.base import Answer, Platform
 class Databricks(Platform):
     name = "Databricks · Genie"
     dialect = "databricks"
-    SQL_SCOPES = ["sql:read:restricted-query"]  # the reader's read-only scope (02A revision 16)
+    # The reader's read-only SQL scope (02A revision 16). DATABRICKS_MCP_SQL_SCOPES
+    # overrides it where a secret can only be given another, such as the hosted
+    # app's sql:restricted-query; the grants still limit it to SELECT.
+    SQL_SCOPES = ["sql:read:restricted-query"]
 
     def __init__(self, view: str | None = None) -> None:
         self.host = os.environ["DATABRICKS_HOST"]
@@ -40,7 +43,8 @@ class Databricks(Platform):
         self.genie = WorkspaceClient(
             config=config(genie_secret, os.environ["DATABRICKS_MCP_GENIE_SCOPES"].split())
         ).genie
-        sql_config = config(secret, self.SQL_SCOPES)
+        sql_scopes = os.environ.get("DATABRICKS_MCP_SQL_SCOPES", "").split() or self.SQL_SCOPES
+        sql_config = config(secret, sql_scopes)
         self.conn = databricks_sql.connect(
             server_hostname=self.host,
             http_path=os.environ["DATABRICKS_HTTP_PATH"],
