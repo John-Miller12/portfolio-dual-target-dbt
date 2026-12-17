@@ -1,12 +1,12 @@
 # Design 03: Semantic layer (and a sketch of parity tests)
 
-Status: **revision 20. Phase 3 is complete** (2026-12-13): `semantic.sales` is built on Snowflake and Databricks from one definition, each platform's AI layer answers the NL check's questions as the MCP identity, and the reader is refused everywhere else. **H1–H13 are decided** (approved 2026-11-17). D9 turns 1–2 are built. Section A revisits the phase 3 sketch from [design 02 §A](02-dbt-models.md) using findings checked on 2026-11-16. Section B sketches phase 4. Section C turns what the phase 4 sketch found into phase 3 requirements. Section D is the phase 3 design. Revisions 3–5 removed the sort columns and `city`, made `return_reason` a dimension, justified the ratio denominators and added a unit-based return rate. Revision 6 recorded approval: H13 stays "before returns" for v1, and H11 is approved as proposed. Revision 7 recorded turn 1 as built and added the column check it showed is needed (S3, turn 2). Revision 8 recorded turn 2 as built. Revision 9 drops the semantic model's `name: sales` override. The semantic model is now `fct_order_lines`, and `sales` names only the model that builds `semantic.sales`. Revision 10 records the Snowflake account and H10's outcome. Revision 11 follows 02A revision 7: provisioning is a Snowsight script, your dbt sign-in is browser plus MFA, and V11 checks it. Revision 12 records Snowflake provisioning as done (2026-11-23). Revision 13 records bootstrap as done and V11 as resolved (2026-11-25). Revision 14 records turn 3's load, marts build and semantic-view setup (2026-11-26). Revision 15 closes turn 3 (V5, V6 and V10 resolved) and adds the NL check stub and V12 (2026-11-29). Revision 16 follows design 02 E11: the time spine is `dim_date` (2026-12-04). Revision 17 (2026-12-07) plans turn 4 in steps, following 02A revision 14 (Databricks identities and browser sign-in), and adds V14 (dlt's browser sign-in on Databricks). Revision 18 (2026-12-09) follows 02A revision 15: builds and loads run as the `svc_dev` service principal, not your admin user, so V14 no longer applies. Revision 19 (2026-12-12) records steps 4b–4d as done, and V7 and V8 as resolved. Revision 20 (2026-12-13) records step 4e and closes phase 3 (turn 5); what's left moves to the roadmap and design 04.
+Status: **revision 21. Phase 3 is complete** (2026-12-13): `semantic.sales` is built on Snowflake and Databricks from one definition, each platform's AI layer answers the NL check's questions as the reader identity, and the reader is refused everywhere else. **H1–H13 are decided** (approved 2026-11-17). D9 turns 1–2 are built. Section A revisits the phase 3 sketch from [design 02 §A](02-dbt-models.md) using findings checked on 2026-11-16. Section B sketches phase 5. Section C turns what the phase 5 sketch found into phase 3 requirements. Section D is the phase 3 design. Revisions 3–5 removed the sort columns and `city`, made `return_reason` a dimension, justified the ratio denominators and added a unit-based return rate. Revision 6 recorded approval: H13 stays "before returns" for v1, and H11 is approved as proposed. Revision 7 recorded turn 1 as built and added the column check it showed is needed (S3, turn 2). Revision 8 recorded turn 2 as built. Revision 9 drops the semantic model's `name: sales` override. The semantic model is now `fct_order_lines`, and `sales` names only the model that builds `semantic.sales`. Revision 10 records the Snowflake account and H10's outcome. Revision 11 follows 02A revision 7: provisioning is a Snowsight script, your dbt sign-in is browser plus MFA, and V11 checks it. Revision 12 records Snowflake provisioning as done (2026-11-23). Revision 13 records bootstrap as done and V11 as resolved (2026-11-25). Revision 14 records turn 3's load, marts build and semantic-view setup (2026-11-26). Revision 15 closes turn 3 (V5, V6 and V10 resolved) and adds the NL check stub and V12 (2026-11-29). Revision 16 follows design 02 E11: the time spine is `dim_date` (2026-12-04). Revision 17 (2026-12-07) plans turn 4 in steps, following 02A revision 14 (Databricks identities and browser sign-in), and adds V14 (dlt's browser sign-in on Databricks). Revision 18 (2026-12-09) follows 02A revision 15: builds and loads run as the `svc_dev` service principal, not your admin user, so V14 no longer applies. Revision 19 (2026-12-12) records steps 4b–4d as done, and V7 and V8 as resolved. Revision 20 (2026-12-13) records step 4e and closes phase 3 (turn 5); what's left moves to the roadmap and design 05. Revision 21 (2026-12-15) renumbers the later phases to the order they're built: phase 4 is the side-by-side app (design 04, first planned as an MCP demo) and phase 5 is CI and parity (design 05); the MCP touchpoints (B4) note that the app needs no MCP server.
 
 Phases in this doc:
 
 - **Phase 3 (to be proposed):** one semantic definition in dbt, rendered as a Snowflake semantic view and a Databricks metric view. This covers phases 2 and 3 of the original plan.
-- **Phase 4 (sketch only):** parity tests and CI.
-- **Phase 5 (referenced only):** the MCP demo. It matters here because the semantic objects are what Claude will query.
+- **Phase 4 (referenced only):** the side-by-side app ([design 04](04-side-by-side-app.md)), planned at first as an MCP demo. It matters here because the semantic objects are what it queries.
+- **Phase 5 (sketch only):** parity tests and CI.
 
 ---
 
@@ -24,8 +24,8 @@ Each was checked against current docs, package source, or a local experiment on 
 | F4 | **Snowflake semantic views** ([CREATE SEMANTIC VIEW](https://docs.snowflake.com/en/sql-reference/sql/create-semantic-view)):<br>• Names are `table_alias.name`. A bare name works only if it's unique in the view.<br>• Metrics can refer to other metrics.<br>• `WITH SYNONYMS` and `COMMENT` are allowed on dimensions and metrics.<br>• Optional clauses: `AI_SQL_GENERATION`, `AI_VERIFIED_QUERIES`, `COPY GRANTS`.<br>• **`SELECT` on the semantic view alone is enough to query it**, with no grants on the underlying tables.<br>• Queried with `SEMANTIC_VIEW(...)` or with standard SQL using `AGG()`. | Confirms 02A's reader model. Name uniqueness becomes a parity concern (B3). |
 | F5 | **dbt-databricks 1.13 `metric_view`** (*read in package source*) runs `CREATE OR REPLACE VIEW ... WITH METRICS LANGUAGE YAML AS $$...$$` and supports dbt's `grants:` config and `databricks_tags`.<br>• YAML 1.1 adds `synonyms`, up to 10 per field.<br>• Measures can refer to other measures with `MEASURE()`.<br>• Window measures are experimental.<br>• Querying needs Databricks Runtime 17.2 or later. ([YAML reference](https://docs.databricks.com/aws/en/metric-views/data-modeling/syntax)) | Ratio metrics translate naturally to `MEASURE(a) / MEASURE(b)`. |
 | F6 | **`DATE_TRUNC` returns different types.** It returns `DATE` on Snowflake, but `TIMESTAMP` on DuckDB (*tested*) and Databricks (documented). | Every truncated grain needs an explicit `::DATE`, or the platforms return different types. |
-| F7 | *Tested:* the installed MetricFlow 0.213 includes an `msi_to_osi` converter. | The optional OSI export (phase 5) is close to free. |
-| F8 | **MCP.**<br>• Snowflake's managed MCP server (`CREATE MCP SERVER`) exposes a semantic view through a `CORTEX_ANALYST_MESSAGE` tool. It supports semantic views only, and a caller needs `USAGE` on the server plus `SELECT` on the view. ([docs](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp))<br>• Databricks' managed MCP serves Genie spaces, which can include metric views. It's in public preview, a workspace admin must enable it, and Free Edition support is unconfirmed. ([docs](https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp)) | Phase 5 needs one extra Snowflake object (the MCP server) and grant. On Databricks, the MCP path depends on account setup (02A V2). |
+| F7 | *Tested:* the installed MetricFlow 0.213 includes an `msi_to_osi` converter. | The optional OSI export (phase 4) is close to free. |
+| F8 | **MCP.**<br>• Snowflake's managed MCP server (`CREATE MCP SERVER`) exposes a semantic view through a `CORTEX_ANALYST_MESSAGE` tool. It supports semantic views only, and a caller needs `USAGE` on the server plus `SELECT` on the view. ([docs](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp))<br>• Databricks' managed MCP serves Genie spaces, which can include metric views. It's in public preview, a workspace admin must enable it, and Free Edition support is unconfirmed. ([docs](https://docs.databricks.com/aws/en/generative-ai/mcp/managed-mcp)) | Phase 4 needs one extra Snowflake object (the MCP server) and grant. On Databricks, the MCP path depends on account setup (02A V2). |
 
 ### A2. The sketch now
 
@@ -44,7 +44,7 @@ The open question from design 02 A3 (Python generator outside dbt, or a dbt-nati
 
 ---
 
-## B. Phase 4 sketch: parity tests and CI
+## B. Phase 5 sketch: parity tests and CI
 
 ### B1. Goal
 
@@ -80,15 +80,15 @@ Each of these is a problem the first-pass flow hits. Revision 2 turns them into 
 | P8 | **Grants disappear on rebuild.** | The Snowflake package uses `CREATE OR REPLACE` by default, which drops grants unless `copy_grants` is set. |
 | P9 | **DuckDB can't run the semantic queries.** | But the plain-SQL reference can run there, so it could be computed once, locally, with no accounts. |
 
-### B4. Phase 5 touchpoints
+### B4. Phase 4 touchpoints
 
-- The **MCP reader** queries the semantic objects only (02A). Phase 5 adds a Snowflake MCP server object, plus `USAGE` on it for `READER`.
+- The **reader** queries the semantic objects only (02A). *Revision 21:* phase 4 became the side-by-side app, which calls Cortex Analyst and Genie directly. An MCP server object is needed only for design 04's optional appendix A.
 - **Synonyms and comments** in the semantic definition are what Cortex Analyst and Genie read. They need to reach both platforms (F4, F5).
-- **Golden answers** double as an evaluation set: does Claude, through MCP, give the golden answer?
+- **Golden answers** double as an evaluation set: does each platform's AI layer give the golden answer? (the NL check, and the app's verdict)
 
 ---
 
-## C. What phase 4 requires from phase 3
+## C. What phase 5 requires from phase 3
 
 ### C1. Requirements
 
@@ -98,11 +98,11 @@ Each of these is a problem the first-pass flow hits. Revision 2 turns them into 
 | S2 | P2, F6 | **Time grains are generated as named dimensions**, identical on both platforms: `order_date`, `order_week`, `order_month`, `order_quarter`, `order_year`. Each is `DATE_TRUNC(...)::DATE`. Weeks start on Monday on all three engines (design 02, A4 note), and week-number functions are never used. |
 | S3 | P3 | **Metric types are limited to v1's set:**<br>• Simple metrics (`sum`, `count`, `count_distinct`) whose `expr` is **one fact column**. Any logic becomes a mart column, as design 02 R3 already requires.<br>• Ratios of two simple metrics, rendered as `a / NULLIF(b, 0)`.<br>• **Every `expr` and dimension must be a column documented on its model.** dbt doesn't check this: *tested in turn 1*, a misspelled column in `expr` parses cleanly, while a misspelled metric reference fails. The renderer checks it.<br>• No `average`, no filtered metrics, no cumulative metrics. The renderer fails on anything else.<br>Parity compares sums and counts exactly and ratios within a tolerance. |
 | S4 | P6, P7 | **Golden questions are dbt saved queries** (*tested*: they parse and appear in `graph.saved_queries`). dbt validates their metric names at parse time, and the renderer can read them. Filters are limited to a range on the order date and equality or `IN` on a dimension. |
-| S5 | P4, P5, P9 | **Parity needs an answer set computed independently of both warehouses.** A dispatched `semantic_query()` macro renders a golden question as plain SQL on the marts (default), as `SEMANTIC_VIEW(...)` (Snowflake), or as `MEASURE() ... GROUP BY` (Databricks). Design 04 decides the rest. The renderer only has to make that macro possible, which S1–S4 do. |
+| S5 | P4, P5, P9 | **Parity needs an answer set computed independently of both warehouses.** A dispatched `semantic_query()` macro renders a golden question as plain SQL on the marts (default), as `SEMANTIC_VIEW(...)` (Snowflake), or as `MEASURE() ... GROUP BY` (Databricks). Design 05 decides the rest. The renderer only has to make that macro possible, which S1–S4 do. |
 | S6 | P8 | Reader grants survive rebuilds: `copy_grants=true` on Snowflake, plus the `grant_reader()` post-hook (02A) on both platforms. |
 | S7 | B4 | Synonyms and descriptions are written once, in the definition, and rendered to both platforms (`WITH SYNONYMS`/`COMMENT` on Snowflake, `synonyms`/`comment` on Databricks). |
 
-### C2. Where this points parity (input to design 04, not decided here)
+### C2. Where this points parity (input to design 05, not decided here)
 
 ```mermaid
 flowchart LR
@@ -117,7 +117,7 @@ The answers are computed once on DuckDB and committed as a seed. Each platform t
 - **P5:** platforms are tested independently, so the two warehouses never need to be up in the same job.
 - **P4:** the comparison is SQL inside the warehouse, so identifier case doesn't matter and NULLs are handled once, in the test.
 - **Evidence:** the seed is readable in git ("net revenue in Marmara in 2025 was …").
-- **Phase 5:** the same seed is the answer key for the MCP evaluation.
+- **Phase 4:** the same seed can be the answer key for the app's comparisons.
 
 The same macro can also run the plain-SQL version on each platform's marts. That tells a mart difference apart from a semantic-layer difference.
 
@@ -139,7 +139,7 @@ flowchart LR
   g --> rs{{"semgen macros<br/>render_semantic('fct_order_lines')"}}
   rs -->|snowflake__| sv["semantic.sales<br/>SEMANTIC VIEW"]
   rs -->|databricks__| mv["semantic.sales<br/>METRIC VIEW"]
-  sv & mv -->|grant_reader| rd["reader role · MCP"]
+  sv & mv -->|grant_reader| rd["reader role · app"]
 ```
 
 ### D2. Layout additions
@@ -282,8 +282,8 @@ The semantic definition goes into the existing entries in `_marts__models.yml`. 
 **Dimensions that overlap: `return_reason` and `return_category` (H12).** Keeping both is correct: they answer different questions at two levels of the same hierarchy. The risk is that the wording of a question picks the wrong level. "Why do customers return things?" fits both. The mitigations:
 1. **Synonyms never overlap.** Revision 2 put "why returned" on `return_category`, which described `return_reason` just as well. It's removed. Each level's synonyms name its own level only (D3).
 2. **Descriptions state the hierarchy.** Each says which column it rolls up to or from, and which to use for summaries.
-3. **One routing rule for the AI layer:** "For questions about why items are returned, group by `return_category` unless the user asks for specific reasons." It goes in Snowflake's `AI_SQL_GENERATION` clause and in the Genie space instructions (phase 5).
-4. **Golden questions cover both phrasings**, so the phase 5 evaluation measures whether the routing works.
+3. **One routing rule for the AI layer:** "For questions about why items are returned, group by `return_category` unless the user asks for specific reasons." It goes in Snowflake's `AI_SQL_GENERATION` clause and in the Genie space instructions (phase 4).
+4. **Golden questions cover both phrasings**, so the phase 4 evaluation measures whether the routing works.
 
 None of this affects parity. Parity runs fixed queries, not natural language. The same rules apply to the two return rates: only `unit_return_rate` carries the synonym "return rate".
 
@@ -348,7 +348,7 @@ measures:
 
 ### D6. Generator: dbt-native (H2, recommended)
 
-Design 02 A3 left the choice open. The phase 4 sketch decides it in favor of **option B, dbt-native**:
+Design 02 A3 left the choice open. The phase 5 sketch decides it in favor of **option B, dbt-native**:
 
 - **Parity runs inside dbt anyway (C2).** The `semantic_query()` macro and the renderer share one name map, written once in `semantic_catalog.sql`. With option A, Python would generate the views and Jinja would query them, so the name mapping would be written twice.
 - **The risk is gone.** `graph.semantic_models` was the undocumented part. It's now tested (F2), and `graph.saved_queries` works too.
@@ -366,8 +366,8 @@ Phase 3 also builds 02A's Snowflake and Databricks pieces:
 - Setup in the order from 02A §7.
 
 Two additions from this design:
-- **Snowflake region (H10):** choose the trial's region at signup. It must be one where Cortex Analyst and the managed MCP server are available (phase 5), because the region can't be changed later.
-- **Phase 5 grant:** `READER` will also need `USAGE` on the MCP server object. That's added to 02A when phase 5 is designed.
+- **Snowflake region (H10):** choose the trial's region at signup. It must be one where Cortex Analyst and the managed MCP server are available (phase 4), because the region can't be changed later.
+- **Phase 4 grant:** *not needed (revision 21).* The app calls the APIs directly. `USAGE` on an MCP server object applies only to design 04's optional appendix A.
 
 ### D8. Decisions
 
@@ -381,11 +381,11 @@ Two additions from this design:
 | H6 | Time grains | **Day, week, month, quarter, year, generated as `DATE_TRUNC(...)::DATE`** (S2). |
 | H7 | Snowflake materialization | **The `Snowflake-Labs/dbt_semantic_view` package, pinned to 1.0.6.** This revises design 02 E5 ("no packages"), and `dbt deps` joins the build. The alternative is a 10-line in-house materialization. It's smaller, but it ignores an official package that reviewers will recognize. |
 | H8 | Reader grants | **`grant_reader()` post-hook on both platforms, plus `copy_grants` on Snowflake.** Databricks' native `grants:` config would work too, but one mechanism on both is easier to explain. |
-| H9 | Golden questions | **dbt saved queries** (S4). The answer seed and the parity tests are design 04. |
+| H9 | Golden questions | **dbt saved queries** (S4). The answer seed and the parity tests are design 05. |
 | H10 | Snowflake trial region | **Outcome: AWS `ca-central-1`, Standard Edition, signed up 2026-11-21.** Cortex Analyst isn't hosted natively there, so provisioning sets `CORTEX_ENABLED_CROSS_REGION = 'AWS_US'` (02A §5). Managed MCP server support for this setup is unconfirmed (V10). |
 | H11 | Count-based return rate | **`unit_return_rate` = units returned / units sold**, with a new mart column `returned_quantity`. The alternatives are lines (the same figure here) and orders with a return (13.3%, a different question). |
 | H12 | `return_reason` and `return_category` | **Keep both, without renaming either.** Synonyms don't overlap, descriptions state the hierarchy, there's one routing rule for the AI layer, and the golden questions test both phrasings (D4). |
-| H13 | Returns in net revenue and margin | **v1: before returns, stated in the names' descriptions.** After-returns figures are a business definition the data can't settle. Netting revenue is easy (net − returned), but margin depends on whether returned goods are written off or restocked. Decide before phase 5 if the demo needs them. |
+| H13 | Returns in net revenue and margin | **v1: before returns, stated in the names' descriptions.** After-returns figures are a business definition the data can't settle. Netting revenue is easy (net − returned), but margin depends on whether returned goods are written off or restocked. Decide before phase 4 if the demo needs them. |
 
 ### D9. Proposed turns
 
@@ -404,7 +404,7 @@ Two additions from this design:
    - *As built (2026-11-26):* dlt loads as `LOADER` with your browser sign-in (02A revision 10). The marts built on Snowflake with every test passing, including the reconciliation to raw. Descriptions reach Snowflake as comments through `persist_docs` (design 02, E10).
    - **`semantic.sales` setup:** `Snowflake-Labs/dbt_semantic_view` 1.0.6 in `packages.yml` (`package-lock.yml` committed), `+copy_grants: true`, and a `grant_reader()` post-hook on the semantic folder. *Checked in the package source:* its create macro runs pre- and post-hooks, and `copy_grants` appends `COPY GRANTS` to the statement.
    - *Step 3d, done 2026-11-29:* `semantic.sales` built. `SVC_MCP` signs in with its key pair (target `snowflake_reader`). As `READER` it can query the semantic view and is refused on the marts. Cortex Analyst answers questions against the view.
-   - **NL check (stub, `checks/nl_check.py`).** It asks Cortex Analyst, as `SVC_MCP`, the English questions in `checks/nl_questions.yml`, runs the SQL it generates, and compares the rows with a direct `SEMANTIC_VIEW(...)` query for the same question. It compares values only, since generated SQL names and orders columns its own way. Databricks (Genie) is a stub until turn 4 (V12). **To revisit in phase 4:** the questions move into the golden questions (H9), and both platforms' AI answers are compared with the golden answers seed. That turns this check into cross-platform parity. Its rules belong in the testing standard (`docs/standards/`, to come).
+   - **NL check (stub, `checks/nl_check.py`).** It asks Cortex Analyst, as `SVC_MCP`, the English questions in `checks/nl_questions.yml`, runs the SQL it generates, and compares the rows with a direct `SEMANTIC_VIEW(...)` query for the same question. It compares values only, since generated SQL names and orders columns its own way. Databricks (Genie) is a stub until turn 4 (V12). **To revisit in phase 5:** the questions move into the golden questions (H9), and both platforms' AI answers are compared with the golden answers seed. That turns this check into cross-platform parity. Its rules belong in the testing standard (`docs/standards/`, to come).
    - **Databricks compile stops at `sales` until turn 4.** dbt renders the post-hook at compile time, and `default__grant_reader()` raises by design. `databricks__grant_reader()` waits for 02A V2 (does `semantic_readers` exist).
 4. **Databricks.** Settle 02A V2, bootstrap, load, then build the marts and `semantic.sales`. Query it as the reader. *Revision 17:* the workspace exists (2026-12-07) and 02A V2 is resolved. The steps follow 02A revision 15:
 
@@ -430,7 +430,7 @@ Two additions from this design:
    - **4d, reader check (you, as `svc_mcp`).** A `MEASURE()` query on `semantic.sales` succeeds; `raw`, `staging` and `marts` are refused (V13).
    - **4e, NL check on Databricks.** A Genie space over `semantic.sales`, and the `Databricks` class in `checks/nl_check.py` implemented against Genie's Conversation API (V12). It may move to its own turn if the API needs more than a small change.
    - *Done 2026-12-13 (4e):* a Genie space over `semantic.sales`, shared with `semantic_readers`. The `Databricks` class in `checks/nl_check.py` asks Genie as `svc_mcp` and runs both queries with the read-only SQL scope; all three questions pass. Three things the run taught: Genie needs the plain `genie` scope (`genie:read` can't start a conversation); a space has its own sharing list, separate from data grants; and whoever edits a space must be able to read its sources (02A revision 17).
-5. ✅ **Close out phase 3 (done 2026-12-13).** This doc is updated as built. Open items move on: design 04 (CI and parity) and the rest of the [roadmap](../roadmap.md), including V9 (verified queries) and the managed MCP server (V10, phase 5).
+5. ✅ **Close out phase 3 (done 2026-12-13).** This doc is updated as built. Open items move on: design 05 (CI and parity) and the rest of the [roadmap](../roadmap.md), including V9 (verified queries) and the managed MCP server (V10, phase 4).
 
 ### D10. To verify when the accounts exist
 
@@ -439,7 +439,7 @@ Two additions from this design:
 | ~~V6~~ *(resolved 2026-11-29: the ratio metrics built and answer)* | A Snowflake metric can refer to another metric in the same logical table, for ratios (F4 says metrics can refer to metrics, but the example was cross-table) | Write the ratio out: `SUM(a) / NULLIF(COUNT(DISTINCT b), 0)` |
 | ~~V7~~ *(resolved 2026-12-12: the metric view built with synonyms)* | Databricks Free Edition's SQL warehouse runs Databricks Runtime 17.2 or later (needed for metric views and YAML 1.1). *2026-12-07:* the serverless warehouse reports DBSQL 2026.47 and no runtime version, so building the metric view with synonyms in 4c is the test. | YAML 1.0 without synonyms; or the paid-workspace fallback from 02A V2 |
 | ~~V8~~ *(resolved 2026-12-12: `::DATE` and `NULLIF` work in metric-view expressions)* | `::DATE` and `NULLIF` inside metric-view `expr` | `CAST(... AS DATE)` |
-| ~~V10~~ *(Cortex Analyst resolved 2026-11-29; the managed MCP server is still checked in phase 5)* | Cortex Analyst (step 3d) and the managed MCP server (phase 5) work on this trial account in `ca-central-1` with cross-region inference | Query the semantic view through plain SQL in the demo, or move to a natively supported region |
+| ~~V10~~ *(Cortex Analyst resolved 2026-11-29; the managed MCP server is checked only if design 04's optional appendix A is built)* | Cortex Analyst (step 3d) and the managed MCP server (phase 4) work on this trial account in `ca-central-1` with cross-region inference | Query the semantic view through plain SQL in the demo, or move to a natively supported region |
 | ~~V12~~ *(resolved 2026-12-13: Genie's Conversation API returns the generated SQL, and all three NL check questions pass)* | Databricks Free Edition has Genie, and its Conversation API returns the generated SQL for a question over a metric view | The NL check runs on Snowflake only |
 | ~~V14~~ *(no longer needed, revision 18: loads run as `svc_dev` with an OAuth client secret, which dlt supports directly)* | dlt loads into Databricks with your browser sign-in. dlt 1.32 falls back to the Databricks SDK's default sign-in when no token or client secret is given (*read in the package source*), and the SDK's `external-browser` sign-in opens the browser. dlt stages files in a volume in `raw` (`_dlt_temp_load_volume`). | Sign in once with the Databricks CLI (`databricks auth login`), whose cached token the SDK also picks up |
 | V9 | `AI_VERIFIED_QUERIES` syntax, so golden questions can feed it (phase 4 or 5) | Skip verified queries on Snowflake |

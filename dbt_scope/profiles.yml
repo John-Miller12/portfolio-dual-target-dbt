@@ -12,7 +12,7 @@
 # (02A section 5, revision 15): you through the browser for bootstrap only;
 # service principals, their OAuth secrets typed in per session (security
 # standard X11), for builds, loads and reader checks.
-# Still to come: CI targets (phase 4).
+# Still to come: CI targets (phase 5).
 
 retail:
   target: duckdb
@@ -46,7 +46,7 @@ retail:
       schema: INFORMATION_SCHEMA
       threads: 1
 
-    snowflake_reader: # SVC_MCP as READER, key pair: checks what the MCP identity can reach (02A section 8)
+    snowflake_reader: # SVC_MCP as READER, key pair: checks what the reader identity can reach (02A section 8)
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: SVC_MCP
