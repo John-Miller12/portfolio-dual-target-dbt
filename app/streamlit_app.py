@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import os
 import re
 import threading
 import time
@@ -37,9 +38,18 @@ import platforms  # noqa: E402
 from platforms.compare import CLAUSES, QueryShape, Verdict, verdict  # noqa: E402
 
 SIDES = {
-    "snowflake": {"platform": "Snowflake", "ai": "Cortex Analyst", "identity": "SVC_MCP"},
-    "databricks": {"platform": "Databricks", "ai": "Genie", "identity": "svc_mcp"},
+    "snowflake": {"platform": "Snowflake", "ai": "Cortex Analyst"},
+    "databricks": {"platform": "Databricks", "ai": "Genie"},
 }
+
+
+def identity(side: str) -> str:
+    """The reader identity this app signs in as, from the same settings the
+    clients use: SVC_MCP and svc_mcp locally, SVC_APP and svc_app when hosted
+    (design 04, A8). Databricks signs in by client ID, so its name is a label."""
+    if side == "snowflake":
+        return os.environ.get("SNOWFLAKE_READER_USER", "SVC_MCP").upper()
+    return os.environ.get("DATABRICKS_READER_NAME", "svc_mcp")
 LEFT, RIGHT = SIDES
 STEPS = ["sign_in", "ask", "run"]
 
@@ -241,7 +251,7 @@ def step_html(status: str, label: str, seconds: float | None) -> str:
 def steps_html(side: str, steps: dict[str, tuple[str, float | None]]) -> str:
     meta = SIDES[side]
     labels = {
-        "sign_in": f"Sign in as {meta['identity']} (reader)",
+        "sign_in": f"Sign in as {identity(side)} (reader)",
         "ask": f"Ask {meta['ai']}",
         "run": "Run its SQL",
     }
@@ -326,7 +336,7 @@ def chart(df: pd.DataFrame) -> None:
 def render_side(side: str, mine: SideResult, theirs: SideResult) -> None:
     meta = SIDES[side]
     side_header(side)
-    st.caption(f"{mine.seconds:.1f} s · as {meta['identity']} (reader)")
+    st.caption(f"{mine.seconds:.1f} s · as {identity(side)} (reader)")
     if mine.error:
         st.error(mine.error)
         return
