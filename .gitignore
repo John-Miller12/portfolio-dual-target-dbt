@@ -236,3 +236,6 @@ dbt_packages/
 # since the repo is public and history keeps it even after deletion.
 *.p8
 *.pem
+
+# macOS Finder metadata
+.DS_Store
